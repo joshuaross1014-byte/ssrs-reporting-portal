@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <CommandText>WITH base AS (
+    SELECT
+        L.wh_id,
+        L.location_id,
+        L.pick_area,
+        L.status,
+        L.capacity_qty,
+        C.class_id,
+        LEFT(C.class_id, 3) AS class_prefix,
+        CAST(SUBSTRING(C.class_id, CHARINDEX('-', C.class_id) + 1, 3) AS INT) AS class_num
+    FROM t_location L
+    LEFT JOIN t_class_loca C
+        ON  L.wh_id = C.wh_id
+        AND L.location_id = C.location_id
+    WHERE L.wh_id = 'WH4'
+      AND L.type &lt;&gt; 'F'
+      AND L.pick_area IN ('A','B','C','D','S','T')
+),
+lp AS (
+    SELECT
+        wh_id,
+        location_id,
+        COUNT(DISTINCT hu_id) AS lp_cnt
+    FROM t_stored_item
+    WHERE wh_id = 'WH4'
+    GROUP BY wh_id, location_id
+),
+base2 AS (
+    SELECT
+        b.wh_id,
+        b.location_id,
+        b.pick_area,
+        b.status,
+        b.capacity_qty,
+        b.class_prefix,
+        COALESCE(lp.lp_cnt, 0) AS lp_cnt,
+        CASE
+            WHEN b.class_num IN (101,102,110) THEN 'Grocery'
+            WHEN b.class_num = 103 THEN 'Meat'
+            WHEN b.class_num = 104 THEN 'Seafoods'
+            WHEN b.class_num = 105 THEN 'Produce'
+            ELSE 'Unknown'
+        END AS dept_group
+    FROM base b
+    LEFT JOIN lp
+        ON  b.wh_id = lp.wh_id
+        AND b.location_id = lp.location_id
+),
+aggregated AS (
+    SELECT
+        pick_area,
+        CASE dept_group
+            WHEN 'Grocery'  THEN 'Grocery ('  + class_prefix + ')'
+            WHEN 'Meat'     THEN 'Meat ('     + class_prefix + ')'
+            WHEN 'Seafoods' THEN 'Seafoods (' + class_prefix + ')'
+            WHEN 'Produce'  THEN 'Produce ('  + class_prefix + ')'
+            ELSE 'Unknown (' + COALESCE(class_prefix,'N/A') + ')'
+        END AS Dept_Name,
+        COUNT(DISTINCT location_id) AS Total_Location_Qty,
+        COUNT(DISTINCT CASE WHEN status = 'F' THEN location_id END) AS Full_Location_Qty,
+        SUM(COALESCE(capacity_qty, 0)) AS Pallet_Available_Qty,
+        SUM(CASE WHEN status = 'E' THEN 1 ELSE 0 END)
+        + SUM(CASE WHEN status = 'P'
+                   THEN CASE
+                            WHEN COALESCE(capacity_qty,0) - COALESCE(lp_cnt,0) &gt; 0
+                            THEN COALESCE(capacity_qty,0) - COALESCE(lp_cnt,0)
+                            ELSE 0
+                        END
+                   ELSE 0
+              END) AS Empty_Location_Qty
+    FROM base2
+    GROUP BY
+        pick_area,
+        dept_group,
+        class_prefix
+)
+SELECT *,
+    CASE 
+        WHEN Pallet_Available_Qty = 0 THEN '0%'
+        ELSE CAST(CAST(Empty_Location_Qty * 100.0 / Pallet_Available_Qty AS DECIMAL(10, 2)) AS VARCHAR) + '%'
+    END AS Empty_Rate
+FROM aggregated
+ORDER BY
+    pick_area,
+    Dept_Name;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="pick_area">
+        <DataField>pick_area</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Dept_Name">
+        <DataField>Dept_Name</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Total_Location_Qty">
+        <DataField>Total_Location_Qty</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="Full_Location_Qty">
+        <DataField>Full_Location_Qty</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="Pallet_Available_Qty">
+        <DataField>Pallet_Available_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Empty_Location_Qty">
+        <DataField>Empty_Location_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Empty_Rate">
+        <DataField>Empty_Rate</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

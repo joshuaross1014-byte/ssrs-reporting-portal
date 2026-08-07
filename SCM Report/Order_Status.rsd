@@ -1,0 +1,293 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhId">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="@PromisedDate">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH ocm_agg AS (
+    SELECT
+        wh_id,
+        order_number,
+        MAX(comment_text) AS Remark
+    FROM t_order_comment WITH (NOLOCK)
+    GROUP BY wh_id, order_number
+),
+dept_agg AS (
+    SELECT
+        od.wh_id,
+        od.order_number,
+        MAX(im.item_department) AS Department
+    FROM t_order_detail od WITH (NOLOCK)
+    INNER JOIN t_item_master im WITH (NOLOCK)
+        ON im.wh_id = od.wh_id
+       AND im.item_number = od.item_number
+    GROUP BY
+        od.wh_id,
+        od.order_number
+),
+status_calc AS (
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '1. Yet To Be Waved' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_order orm WITH (NOLOCK)
+    INNER JOIN t_order_detail ord WITH (NOLOCK)
+        ON ord.wh_id = orm.wh_id AND ord.order_number = orm.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND ord.afo_plan_qty &gt; 0
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '2. Unreleased' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_afo_wave_detail wvd WITH (NOLOCK)
+    INNER JOIN t_wave_master wvm WITH (NOLOCK)
+        ON wvm.wave_id = wvd.wave_id
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = wvd.wh_id AND orm.order_number = wvd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND wvm.status &lt;&gt; 'R'
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '3. Not Started' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_pick_detail pkd WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = pkd.wh_id AND orm.order_number = pkd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND pkd.status = 'RELEASED'
+      AND orm.order_number IN (
+            SELECT order_number
+            FROM t_pick_detail WITH (NOLOCK)
+            WHERE wh_id = @WhId
+            GROUP BY order_number
+            HAVING COUNT(DISTINCT status) = 1
+      )
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '4. In Process' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_pick_detail pkd WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = pkd.wh_id AND orm.order_number = pkd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND pkd.status &lt;&gt; 'SHIPPED'
+      AND orm.order_number NOT IN (
+            SELECT order_number
+            FROM t_pick_detail WITH (NOLOCK)
+            WHERE wh_id = @WhId
+            GROUP BY order_number
+            HAVING COUNT(DISTINCT status) = 1 AND MAX(status) = 'RELEASED'
+      )
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '5. Partially Shipped' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_pick_detail pkd WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = pkd.wh_id AND orm.order_number = pkd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND pkd.status = 'SHIPPED'
+      AND orm.order_number NOT IN (
+            SELECT order_number
+            FROM t_pick_detail WITH (NOLOCK)
+            WHERE wh_id = @WhId
+            GROUP BY order_number
+            HAVING COUNT(DISTINCT status) = 1 AND MAX(status) = 'SHIPPED'
+      )
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '6. Shipped In Full' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_pick_detail pkd WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = pkd.wh_id AND orm.order_number = pkd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND pkd.status = 'SHIPPED'
+      AND orm.order_number IN (
+            SELECT order_number
+            FROM t_pick_detail WITH (NOLOCK)
+            WHERE wh_id = @WhId
+            GROUP BY order_number
+            HAVING COUNT(DISTINCT status) = 1 AND MAX(status) = 'SHIPPED'
+      )
+
+    UNION ALL
+
+    SELECT DISTINCT
+        orm.wh_id           AS [Warehouse Code],
+        orm.warehouse_owner AS [Warehouse],
+        '7. Closed' AS [Status],
+        orm.order_number    AS [SO#],
+        d.Department        AS [Department],
+        orm.ship_to_code    AS [Ship to Store],
+        orm.promised_date   AS [Delivery Date],
+        ocm.Remark          AS [Remark]
+    FROM t_pick_detail pkd WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = pkd.wh_id AND orm.order_number = pkd.order_number
+    LEFT JOIN ocm_agg ocm
+        ON ocm.wh_id = orm.wh_id AND ocm.order_number = orm.order_number
+    LEFT JOIN dept_agg d
+        ON d.wh_id = orm.wh_id AND d.order_number = orm.order_number
+    WHERE orm.wh_id = @WhId
+      AND orm.promised_date &gt;= @PromisedDate 
+      AND orm.promised_date &lt;  DATEADD(DAY, 1, @PromisedDate)
+      AND pkd.status = 'CLOSED'
+)
+
+SELECT
+    s.[Warehouse Code],
+    s.[Warehouse],
+    s.[Status],
+    s.[SO#],
+    s.[Department],
+    s.[Ship to Store],
+    s.[Delivery Date],
+    s.[Remark]
+FROM (
+    SELECT
+        *,
+        ROW_NUMBER() OVER (
+            PARTITION BY [Warehouse Code], [SO#]
+            ORDER BY CAST(LEFT([Status], 1) AS INT) DESC
+        ) AS rn
+    FROM status_calc
+) s
+WHERE s.rn = 1
+ORDER BY
+    s.[Status],
+    s.[Delivery Date],
+    s.[SO#]</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Status">
+        <DataField>Status</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse_Code">
+        <DataField>Warehouse Code</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SO_">
+        <DataField>SO#</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Ship_to_Store">
+        <DataField>Ship to Store</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Department">
+        <DataField>Department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Delivery_Date">
+        <DataField>Delivery Date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="Remark">
+        <DataField>Remark</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse">
+        <DataField>Warehouse</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

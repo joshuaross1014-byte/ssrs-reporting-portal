@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO2</DataSourceReference>
+      <CommandText>SELECT 
+    BASE."DOCNUM",
+    BASE."ITEMCODE",
+    BASE."Serial_Number",
+    SUM(BASE."Quantity") AS "SHIPPED_QTY"
+FROM (
+    SELECT
+        UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS "DOCNUM",
+        UPPER(RTRIM(LTRIM(T1."ItemCode")))            AS "ITEMCODE",
+        CASE WHEN TI."ManSerNum" = 'Y' THEN T2."DistNumber" ELSE NULL END AS "Serial_Number",
+        CASE 
+            WHEN TI."ManSerNum" = 'Y' THEN 1
+            ELSE T5."Quantity"
+        END AS "Quantity",        
+        T1."WhsCode" AS "WhsCode"
+    FROM "CO2_LIVE"."ORDR" TS0
+    INNER JOIN "CO2_LIVE"."RDR1" T1 ON TS0."DocEntry" = T1."DocEntry"
+    LEFT JOIN  "CO2_LIVE"."DLN1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum"  = T5."BaseLine"
+    INNER JOIN "CO2_LIVE"."ODLN" T6 ON T5."DocEntry" = T6."DocEntry"
+    INNER JOIN "CO2_LIVE"."OITM" TI ON T1."ItemCode" = TI."ItemCode"
+    LEFT JOIN "CO2_LIVE"."SRI1" T3 ON T5."DocEntry" = T3."BaseEntry" AND T5."LineNum" = T3."BaseLinNum" AND T3."BaseType" = 15 AND TI."ManSerNum" = 'Y'
+    LEFT JOIN "CO2_LIVE"."OSRN" T2 ON T3."SysSerial" = T2."SysNumber" AND T3."ItemCode" = T2."ItemCode" AND TI."ManSerNum" = 'Y'
+    WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+      AND TS0."DocStatus" IN ('O', 'C') and T6."CANCELED" != 'Y'
+
+    UNION ALL
+
+    SELECT
+        UPPER(RTRIM(LTRIM(TO_VARCHAR(TR0."DocNum")))) AS "DOCNUM",
+        UPPER(RTRIM(LTRIM(T1."ItemCode")))            AS "ITEMCODE",
+        CASE WHEN TI."ManSerNum" = 'Y' THEN T2."DistNumber" ELSE NULL END AS "Serial_Number",
+        CASE 
+            WHEN TI."ManSerNum" = 'Y' THEN 1
+            ELSE T5."Quantity"
+        END AS "Quantity",        
+        T1."FromWhsCod" AS "WhsCode"
+    FROM "CO2_LIVE"."OWTQ" TR0              
+    INNER JOIN "CO2_LIVE"."WTQ1" T1 ON TR0."DocEntry" = T1."DocEntry"
+    LEFT JOIN "CO2_LIVE"."WTR1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum"  = T5."BaseLine" AND T5."BaseType" = 1250000001        
+    INNER JOIN "CO2_LIVE"."OWTR" T6 ON T5."DocEntry" = T6."DocEntry"
+    INNER JOIN "CO2_LIVE"."OITM" TI ON T1."ItemCode" = TI."ItemCode"
+    LEFT JOIN "CO2_LIVE"."SRI1" T3 ON T5."DocEntry" = T3."BaseEntry" AND T5."LineNum" = T3."BaseLinNum" AND T3."BaseType" = 67 AND T3."ItemCode" = T5."ItemCode" AND TI."ManSerNum" = 'Y'
+    LEFT JOIN "CO2_LIVE"."OSRN" T2 ON T3."SysSerial" = T2."SysNumber" AND T3."ItemCode" = T2."ItemCode" AND TI."ManSerNum" = 'Y'
+    WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+      AND TR0."DocStatus" IN ('O', 'C') and T6."CANCELED" != 'Y'
+) BASE
+WHERE BASE."WhsCode" = 'WH8'
+GROUP BY BASE."DOCNUM", BASE."ITEMCODE", BASE."Serial_Number";</CommandText>
+    </Query>
+    <Fields>
+      <Field Name="DOCNUM">
+        <DataField>DOCNUM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ITEMCODE">
+        <DataField>ITEMCODE</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Serial_Number">
+        <DataField>Serial_Number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SHIPPED_QTY">
+        <DataField>SHIPPED_QTY</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

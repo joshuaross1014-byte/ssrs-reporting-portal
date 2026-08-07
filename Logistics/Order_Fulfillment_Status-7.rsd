@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH detail_scope AS
+(
+    SELECT
+        orm.wh_id,
+        CAST(orm.promised_date AS DATE) AS promised_date,
+        ord.order_number,
+        ISNULL(hm.order_type, 'UNKNOWN') AS order_type,
+        ISNULL(itm.item_department, 'NONE') AS item_department,
+        ord.item_number,
+        ord.qty,
+        ord.afo_plan_qty
+    FROM t_order_detail ord WITH (NOLOCK)
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = ord.wh_id
+        AND orm.order_number = ord.order_number
+    INNER JOIN t_item_master itm WITH (NOLOCK)
+        ON itm.wh_id = ord.wh_id
+        AND itm.item_number = ord.item_number
+    LEFT JOIN
+    (
+        SELECT
+            wh_id,
+            order_number,
+            MAX(order_type) AS order_type
+        FROM t_al_host_order_master WITH (NOLOCK)
+        GROUP BY
+            wh_id,
+            order_number
+    ) hm
+        ON hm.wh_id = orm.wh_id
+        AND hm.order_number = orm.order_number
+    WHERE orm.wh_id = @WhsPrefix
+      AND CAST(orm.promised_date AS DATE)
+          BETWEEN DATEADD(DAY, -14, CAST(GETDATE() AS DATE))
+              AND DATEADD(DAY, 7, CAST(GETDATE() AS DATE))
+),
+pkd_scope AS
+(
+    SELECT
+        ds.wh_id,
+        ds.promised_date,
+        ds.order_number,
+        ds.order_type,
+        ds.item_department,
+        pkd.item_number,
+        CASE
+            WHEN pkd.status = 'LOADED' THEN 'STAGED'
+            ELSE pkd.status
+        END AS status,
+        ISNULL(pkd.planned_quantity, 0) AS planned_quantity,
+        ISNULL(pkd.picked_quantity, 0) AS picked_quantity,
+        ISNULL(pkd.staged_quantity, 0) AS staged_quantity,
+        ISNULL(pkd.loaded_quantity, 0) AS loaded_quantity,
+        ISNULL(pkd.shipped_quantity, 0) AS shipped_quantity
+    FROM detail_scope ds
+    INNER JOIN t_pick_detail pkd WITH (NOLOCK)
+        ON pkd.wh_id = ds.wh_id
+        AND pkd.order_number = ds.order_number
+        AND pkd.item_number = ds.item_number
+),
+wave_scope AS
+(
+    SELECT DISTINCT
+        orm.wh_id,
+        CAST(orm.promised_date AS DATE) AS promised_date,
+        wvd.order_number,
+        ISNULL(hm.order_type, 'UNKNOWN') AS order_type,
+        ISNULL(itm.item_department, 'NONE') AS item_department
+    FROM t_afo_wave_detail wvd WITH (NOLOCK)
+    INNER JOIN t_wave_master wvm WITH (NOLOCK)
+        ON wvm.wave_id = wvd.wave_id
+    INNER JOIN t_order orm WITH (NOLOCK)
+        ON orm.wh_id = wvd.wh_id
+        AND orm.order_number = wvd.order_number
+    INNER JOIN t_afo_wave_detail_line wdl WITH (NOLOCK)
+        ON wdl.wave_detail_id = wvd.wave_detail_id
+        AND wdl.wh_id = wvd.wh_id
+    INNER JOIN t_item_master itm WITH (NOLOCK)
+        ON itm.wh_id = wdl.wh_id
+        AND itm.item_number = wdl.item_number
+    LEFT JOIN
+    (
+        SELECT
+            wh_id,
+            order_number,
+            MAX(order_type) AS order_type
+        FROM t_al_host_order_master WITH (NOLOCK)
+        GROUP BY
+            wh_id,
+            order_number
+    ) hm
+        ON hm.wh_id = orm.wh_id
+        AND hm.order_number = orm.order_number
+    WHERE wvm.status &lt;&gt; 'R'
+      AND orm.wh_id = @WhsPrefix
+      AND CAST(orm.promised_date AS DATE)
+          BETWEEN DATEADD(DAY, -14, CAST(GETDATE() AS DATE))
+              AND DATEADD(DAY, 7, CAST(GETDATE() AS DATE))
+),
+order_flags AS
+(
+    SELECT
+        ds.wh_id,
+        ds.promised_date,
+        ds.order_number,
+        ds.order_type,
+        ds.item_department,
+        MAX(CASE WHEN ds.afo_plan_qty &gt; 0 THEN 1 ELSE 0 END) AS has_afo_plan_qty,
+        MAX(CASE WHEN ws.order_number IS NOT NULL THEN 1 ELSE 0 END) AS on_unreleased_wave,
+        MAX(CASE WHEN pkd.order_number IS NOT NULL THEN 1 ELSE 0 END) AS has_pick_detail,
+        COUNT(DISTINCT pkd.status) AS distinct_status_count,
+        MAX(CASE WHEN pkd.status = 'RELEASED' THEN 1 ELSE 0 END) AS has_released,
+        MAX(CASE WHEN pkd.status = 'PICKED' THEN 1 ELSE 0 END) AS has_picked,
+        MAX(CASE WHEN pkd.status = 'STAGED' THEN 1 ELSE 0 END) AS has_staged,
+        MAX(CASE WHEN pkd.status = 'SHIPPED' THEN 1 ELSE 0 END) AS has_shipped,
+        MAX(CASE WHEN pkd.status = 'CLOSED' THEN 1 ELSE 0 END) AS has_closed,
+        MAX(CASE WHEN pkd.status &lt;&gt; 'SHIPPED' AND pkd.status IS NOT NULL THEN 1 ELSE 0 END) AS has_nonshipped
+    FROM detail_scope ds
+    LEFT JOIN pkd_scope pkd
+        ON pkd.wh_id = ds.wh_id
+        AND pkd.promised_date = ds.promised_date
+        AND pkd.order_number = ds.order_number
+        AND pkd.order_type = ds.order_type
+        AND pkd.item_department = ds.item_department
+        AND pkd.item_number = ds.item_number
+    LEFT JOIN wave_scope ws
+        ON ws.wh_id = ds.wh_id
+        AND ws.promised_date = ds.promised_date
+        AND ws.order_number = ds.order_number
+        AND ws.order_type = ds.order_type
+        AND ws.item_department = ds.item_department
+    GROUP BY
+        ds.wh_id,
+        ds.promised_date,
+        ds.order_number,
+        ds.order_type,
+        ds.item_department
+),
+line_facts AS
+(
+    SELECT
+        ds.wh_id,
+        ds.promised_date,
+        ds.order_type,
+        ds.item_department,
+        ds.order_number,
+        ds.item_number,
+        ds.qty,
+        CASE
+            WHEN pkd.order_number IS NULL THEN 'NEW'
+            ELSE pkd.status
+        END AS status,
+        ofg.has_afo_plan_qty,
+        ofg.on_unreleased_wave,
+        ofg.has_pick_detail,
+        ofg.distinct_status_count,
+        ofg.has_shipped,
+        ofg.has_nonshipped,
+        ofg.has_closed,
+        ISNULL(pkd.planned_quantity, 0) AS planned_quantity,
+        ISNULL(pkd.picked_quantity, 0) AS picked_quantity,
+        ISNULL(pkd.staged_quantity, 0) AS staged_quantity,
+        ISNULL(pkd.loaded_quantity, 0) AS loaded_quantity,
+        ISNULL(pkd.shipped_quantity, 0) AS shipped_quantity
+    FROM detail_scope ds
+    LEFT JOIN pkd_scope pkd
+        ON pkd.wh_id = ds.wh_id
+        AND pkd.promised_date = ds.promised_date
+        AND pkd.order_number = ds.order_number
+        AND pkd.order_type = ds.order_type
+        AND pkd.item_department = ds.item_department
+        AND pkd.item_number = ds.item_number
+    INNER JOIN order_flags ofg
+        ON ofg.wh_id = ds.wh_id
+        AND ofg.promised_date = ds.promised_date
+        AND ofg.order_number = ds.order_number
+        AND ofg.order_type = ds.order_type
+        AND ofg.item_department = ds.item_department
+)
+SELECT
+    wh_id,
+    promised_date,
+    order_type,
+    item_department,
+    status,
+    COUNT(DISTINCT order_number) AS Total_SO_Count,
+    SUM(
+        CASE
+            WHEN status = 'PICKED' THEN picked_quantity
+            WHEN status = 'NEW' THEN qty
+            WHEN status = 'RELEASED' THEN planned_quantity
+            WHEN status = 'STAGED' THEN
+                CASE
+                    WHEN staged_quantity &lt;&gt; 0 THEN staged_quantity
+                    WHEN loaded_quantity &lt;&gt; 0 THEN loaded_quantity
+                    ELSE picked_quantity
+                END
+            WHEN status = 'SHIPPED' THEN shipped_quantity
+            WHEN status = 'CLOSED' THEN qty
+            ELSE 0
+        END
+    ) AS Total_Case_Qty,
+    SUM(CASE WHEN status = 'PICKED' THEN picked_quantity ELSE 0 END) AS Picked_Qty,
+    SUM(
+        CASE
+            WHEN status = 'NEW' THEN qty
+            WHEN status = 'RELEASED' THEN planned_quantity
+            ELSE 0
+        END
+    ) AS Planned_Qty,
+    SUM(
+        CASE
+            WHEN status = 'STAGED' THEN
+                CASE
+                    WHEN staged_quantity &lt;&gt; 0 THEN staged_quantity
+                    WHEN loaded_quantity &lt;&gt; 0 THEN loaded_quantity
+                    ELSE picked_quantity
+                END
+            ELSE 0
+        END
+    ) AS Staged_Qty,
+    SUM(CASE WHEN status = 'SHIPPED' THEN shipped_quantity ELSE 0 END) AS Shipped_Qty,
+    SUM(CASE WHEN status = 'CLOSED' THEN qty ELSE 0 END) AS Closed_Qty,
+    SUM(
+        CASE
+            WHEN status = 'NEW'
+                 AND has_pick_detail = 0
+                 AND on_unreleased_wave = 0
+                 AND has_afo_plan_qty = 1
+            THEN qty
+            ELSE 0
+        END
+    ) AS Yet_To_Be_Waved_Qty,
+    SUM(
+        CASE
+            WHEN status = 'NEW'
+                 AND has_pick_detail = 0
+                 AND on_unreleased_wave = 1
+            THEN qty
+            ELSE 0
+        END
+    ) AS On_Unreleased_Wave_Qty,
+    SUM(
+        CASE
+            WHEN status = 'SHIPPED'
+                 AND has_shipped = 1
+                 AND has_nonshipped = 1
+            THEN shipped_quantity
+            ELSE 0
+        END
+    ) AS Partially_Shipped_Qty,
+    SUM(
+        CASE
+            WHEN status = 'SHIPPED'
+                 AND distinct_status_count = 1
+                 AND has_shipped = 1
+            THEN shipped_quantity
+            ELSE 0
+        END
+    ) AS Shipped_In_Full_Qty
+FROM line_facts
+GROUP BY
+    wh_id,
+    promised_date,
+    order_type,
+    item_department,
+    status
+ORDER BY
+    promised_date DESC,
+    wh_id,
+    order_type,
+    item_department,
+    CASE status
+        WHEN 'NEW' THEN 1
+        WHEN 'RELEASED' THEN 2
+        WHEN 'PICKED' THEN 3
+        WHEN 'STAGED' THEN 4
+        WHEN 'SHIPPED' THEN 5
+        WHEN 'CLOSED' THEN 6
+        ELSE 7
+    END;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="promised_date">
+        <DataField>promised_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="order_type">
+        <DataField>order_type</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_department">
+        <DataField>item_department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="status">
+        <DataField>status</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Total_SO_Count">
+        <DataField>Total_SO_Count</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="Total_Case_Qty">
+        <DataField>Total_Case_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Picked_Qty">
+        <DataField>Picked_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Planned_Qty">
+        <DataField>Planned_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Staged_Qty">
+        <DataField>Staged_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_Qty">
+        <DataField>Shipped_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Closed_Qty">
+        <DataField>Closed_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Yet_To_Be_Waved_Qty">
+        <DataField>Yet_To_Be_Waved_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="On_Unreleased_Wave_Qty">
+        <DataField>On_Unreleased_Wave_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Partially_Shipped_Qty">
+        <DataField>Partially_Shipped_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_In_Full_Qty">
+        <DataField>Shipped_In_Full_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

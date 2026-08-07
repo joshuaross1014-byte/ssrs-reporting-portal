@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>DateTime</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT  	
+    T3.ship_to_code AS Customer,
+    T0.order_number AS Order_No,
+    T0.item_number AS Item_No,
+    T2.item_department AS Dept,
+    T1.qty AS SO_QTY,
+    T0.quantity_shipped AS Shipped_QTY,
+    LEFT(T0.lot_number, 6) + '-' + SUBSTRING(T0.lot_number, 7, 10) + '-' + RIGHT(T0.lot_number, 3) AS Batch_No,
+    T0.record_create_date AS Shipped_D_T,
+    T0.wh_id,
+    T2.warehouse_owner AS Owner
+FROM t_al_host_shipment_detail T0
+    INNER JOIN t_order_detail T1 ON T0.order_number = T1.order_number AND T0.item_number = T1.item_number
+    INNER JOIN t_item_master T2 ON T0.item_number = T2.item_number
+    INNER JOIN t_order T3 ON T0.order_number = T3.order_number
+WHERE 
+    T0.wh_id IN ('WH1', 'WH2') 
+    AND T2.wh_id IN ('WH1', 'WH2') 
+    AND T2.item_department LIKE ('Grocery%') 
+    AND (T0.record_create_date &gt;= ?)
+ORDER BY 10, 2, 3</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Customer">
+        <DataField>Customer</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Order_No">
+        <DataField>Order_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_No">
+        <DataField>Item_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Dept">
+        <DataField>Dept</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SO_QTY">
+        <DataField>SO_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_QTY">
+        <DataField>Shipped_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Batch_No">
+        <DataField>Batch_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_D_T">
+        <DataField>Shipped_D_T</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Owner">
+        <DataField>Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

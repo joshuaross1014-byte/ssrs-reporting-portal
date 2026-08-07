@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <CommandText>SELECT T0.hu_id, T0.item_number, T4.description, T0.location_id, T0.actual_qty, T0.expiration_date, T0.wh_id, T2.description AS reason_description, T4.warehouse_owner
+FROM     t_stored_item T0, t_holds T1, t_reason T2, t_item_master T4
+WHERE  T0.sto_id = T1.sto_id AND T1.reason_id = T2.reason_id AND T0.item_number = T4.item_number AND T0.wh_id = T4.wh_id AND (T0.wh_id = 'WH8') AND (T0.status = 'H') AND (NOT EXISTS
+                      (SELECT 1 AS EXPR1
+                       FROM      t_stored_item Z
+                       WHERE   (hu_id = T0.hu_id) AND (wh_id = 'WH8') AND (status = 'H') AND EXISTS
+                                             (SELECT 1 AS EXPR1
+                                              FROM      t_holds H2
+                                              WHERE   (sto_id = Z.sto_id)) AND (expiration_date &lt; T0.expiration_date) OR
+                                         (hu_id = T0.hu_id) AND (wh_id = 'WH8') AND (status = 'H') AND EXISTS
+                                             (SELECT 1 AS EXPR1
+                                              FROM      t_holds H2
+                                              WHERE   (sto_id = Z.sto_id)) AND (expiration_date = T0.expiration_date) AND (sto_id &lt; T0.sto_id)))</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="hu_id">
+        <DataField>hu_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="description">
+        <DataField>description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="location_id">
+        <DataField>location_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="actual_qty">
+        <DataField>actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="expiration_date">
+        <DataField>expiration_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="reason_description">
+        <DataField>reason_description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="warehouse_owner">
+        <DataField>warehouse_owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

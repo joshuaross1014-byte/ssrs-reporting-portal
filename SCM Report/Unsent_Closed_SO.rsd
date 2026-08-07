@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <CommandText>SELECT 
+    T0."DocNum", 
+    T0."DocDate", 
+    T0."DocDueDate", 
+    T0."CardCode", 
+    T0."CardName", 
+    T0."U_Location", 
+    T2."LineNum", 
+    T2."ItemCode", 
+    T2."Dscription", 
+    T2."WhsCode", 
+    T2."Quantity", 
+    T2."DelivrdQty", 
+    T0."Comments"
+FROM "CO1_LIVE"."ORDR" T0 
+INNER JOIN "CO1_LIVE"."OCRD" T1 ON T0."CardCode" = T1."CardCode" 
+INNER JOIN "CO1_LIVE"."RDR1" T2 ON T0."DocEntry" = T2."DocEntry"
+WHERE T0."U_Location" = 'NJ' 
+  AND T2."WhsCode" = 'WH1' 
+  AND T0."DocDate" &gt;= ADD_DAYS(CURRENT_DATE, -30)
+  AND (T1."AliasName" LIKE '%MD%' OR T1."AliasName" LIKE '%VA%')
+  AND T1."AliasName" NOT LIKE '%AMD%' 
+  AND T0."DocStatus" = 'C' 
+  AND T2."LineStatus" = 'C' 
+  AND T2."DelivrdQty" = 0  
+  AND T0."CANCELED" = 'N' 
+  AND NOT EXISTS (
+      SELECT 1 
+      FROM "CO1_LIVE"."DLN1" T4 
+      INNER JOIN "CO1_LIVE"."ODLN" T5 ON T4."DocEntry" = T5."DocEntry"
+      WHERE T4."BaseEntry" = T0."DocEntry" 
+        AND T4."BaseLine" = T2."LineNum" 
+        AND T4."BaseType" = 17 
+        AND T5."CANCELED" = 'N'
+  )
+ORDER BY T0."DocNum", T2."LineNum"</CommandText>
+    </Query>
+    <Fields>
+      <Field Name="DocNum">
+        <DataField>DocNum</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="DocDate">
+        <DataField>DocDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="DocDueDate">
+        <DataField>DocDueDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="CardCode">
+        <DataField>CardCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="CardName">
+        <DataField>CardName</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="U_Location">
+        <DataField>U_Location</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="LineNum">
+        <DataField>LineNum</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="ItemCode">
+        <DataField>ItemCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Dscription">
+        <DataField>Dscription</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="WhsCode">
+        <DataField>WhsCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Quantity">
+        <DataField>Quantity</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="DelivrdQty">
+        <DataField>DelivrdQty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="Comments">
+        <DataField>Comments</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

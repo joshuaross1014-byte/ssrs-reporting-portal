@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH receipt AS (
+    SELECT po_number,
+           item_number,
+           wh_id,
+           SUM(qty_received)        AS HJ_Received_QTY,
+           MAX(record_create_date)  AS HJ_Date,
+           MAX(warehouse_owner)     AS HJ_Owner
+    FROM t_al_host_receipt
+    WHERE (po_number LIKE '21%' OR po_number LIKE '32%')
+      AND record_create_date &gt;= DATEADD(DAY, -7, CONVERT(VARCHAR(10), GETDATE(), 23))
+      AND wh_id = @WhsPrefix
+    GROUP BY po_number, item_number, wh_id
+)
+SELECT T0.po_number                          AS HJ_Order,
+       T0.item_number                        AS HJ_Item,
+       T0.HJ_Received_QTY,
+       CONVERT(VARCHAR(10), T0.HJ_Date, 23)  AS HJ_Date,
+       T0.HJ_Owner,
+       T1.item_department                   AS HJ_Department,
+       T0.wh_id                              AS Warehouse
+FROM receipt AS T0
+     LEFT JOIN (
+         SELECT item_number,
+                MAX(item_department) AS item_department
+         FROM t_item_master
+         GROUP BY item_number
+     ) AS T1
+       ON T0.item_number = T1.item_number
+ORDER BY T0.po_number, T0.item_number;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="HJ_Order">
+        <DataField>HJ_Order</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Item">
+        <DataField>HJ_Item</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Received_QTY">
+        <DataField>HJ_Received_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Date">
+        <DataField>HJ_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Owner">
+        <DataField>HJ_Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Department">
+        <DataField>HJ_Department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse">
+        <DataField>Warehouse</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

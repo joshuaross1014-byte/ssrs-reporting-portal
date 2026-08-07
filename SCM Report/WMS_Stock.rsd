@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+    itm.wh_id,
+    mst.warehouse_owner,
+    itm.item_number,
+    mst.description,
+    mst.item_department,
+    itm.hu_id,
+    NULL AS Serial_Number,
+    SUBSTRING(itm.lot_number, 1, 6) + '-' +
+    SUBSTRING(itm.lot_number, 7, 10) + '-' +
+    RIGHT(itm.lot_number, 3) AS Batch_Number,
+    SUM(itm.actual_qty) AS Actual_Qty,
+    CONVERT(VARCHAR(10), MAX(itm.fifo_date), 110) AS Admission_Date,
+    CONVERT(VARCHAR(10), MAX(itm.expiration_date), 110) AS Expiration_Date,
+    NULL AS Catch_Weight,
+    NULL AS Packing_Date
+FROM t_stored_item itm WITH (NOLOCK)
+INNER JOIN t_item_master mst WITH (NOLOCK)
+    ON  itm.wh_id = mst.wh_id
+    AND itm.item_number = mst.item_number
+WHERE itm.wh_id = @WhsPrefix
+  AND mst.serial_control &lt;&gt; 'F'
+GROUP BY
+    itm.wh_id,
+    mst.warehouse_owner,
+    itm.item_number,
+    mst.description,
+    mst.item_department,
+    itm.hu_id,
+    SUBSTRING(itm.lot_number, 1, 6) + '-' +
+    SUBSTRING(itm.lot_number, 7, 10) + '-' +
+    RIGHT(itm.lot_number, 3),
+    CONVERT(VARCHAR(10), itm.expiration_date, 110)
+UNION ALL
+SELECT
+    x.wh_id,
+    x.warehouse_owner,
+    x.item_number,
+    x.description,
+    x.item_department,
+    x.hu_id,
+    CONCAT(sn.packerhouse_id, '-', sn.serial_number) AS Serial_Number,
+    NULL AS Batch_Number,
+    x.Actual_Qty,
+    x.Admission_Date,
+    x.Expiration_Date,
+    MAX(sn.catch_weight) AS Catch_Weight,
+    CONVERT(VARCHAR(10), MAX(sn.packing_date), 110) AS Packing_Date
+FROM (
+    SELECT
+        itm.wh_id,
+        mst.warehouse_owner,
+        itm.sto_id,
+        itm.item_number,
+        mst.description,
+        mst.item_department,
+        itm.hu_id,
+        SUM(itm.actual_qty) AS Actual_Qty,
+        CONVERT(VARCHAR(10), MAX(itm.fifo_date), 110) AS Admission_Date,
+        CONVERT(VARCHAR(10), MAX(itm.expiration_date), 110) AS Expiration_Date
+    FROM t_stored_item itm WITH (NOLOCK)
+    INNER JOIN t_item_master mst WITH (NOLOCK)
+        ON  itm.wh_id = mst.wh_id
+        AND itm.item_number = mst.item_number
+    WHERE itm.wh_id = @WhsPrefix
+      AND mst.serial_control = 'F'
+    GROUP BY
+        itm.wh_id, mst.warehouse_owner, itm.sto_id,
+        itm.item_number, mst.description, mst.item_department,
+        itm.hu_id
+) x
+INNER JOIN t_serial_number sn WITH (NOLOCK)
+    ON x.sto_id = sn.sto_id
+GROUP BY
+    x.wh_id,
+    x.warehouse_owner,
+    x.item_number,
+    x.description,
+    x.item_department,
+    x.hu_id,
+    sn.packerhouse_id,
+    sn.serial_number,
+    x.Actual_Qty,
+    x.Admission_Date,
+    x.Expiration_Date</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="warehouse_owner">
+        <DataField>warehouse_owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="description">
+        <DataField>description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_department">
+        <DataField>item_department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="hu_id">
+        <DataField>hu_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Serial_Number">
+        <DataField>Serial_Number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Batch_Number">
+        <DataField>Batch_Number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Actual_Qty">
+        <DataField>Actual_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Admission_Date">
+        <DataField>Admission_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Expiration_Date">
+        <DataField>Expiration_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Catch_Weight">
+        <DataField>Catch_Weight</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Packing_Date">
+        <DataField>Packing_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

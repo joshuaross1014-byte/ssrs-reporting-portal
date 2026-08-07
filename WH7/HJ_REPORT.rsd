@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>SELECT T0.item_number, T1.description, SUM(T0.actual_qty) AS QTY_SUM, LEFT(T0.lot_number, 6) + '-' + RIGHT(LEFT(T0.lot_number, 16), 10) + '-' + RIGHT(T0.lot_number, 3) AS Lot_Num, T0.expiration_date, T0.wh_id
+FROM     t_stored_item T0, t_item_master T1
+WHERE  T0.item_number = T1.item_number AND (T0.wh_id = 'WH7') AND (T1.wh_id = 'WH7') AND (T0.expiration_date &gt;= { d '2025-10-01' }) AND (T0.expiration_date &lt; DATEADD([DAY], 1, { d '2025-10-31' }))
+GROUP BY T0.item_number, T1.description, T0.lot_number, T0.expiration_date, T0.wh_id</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="description">
+        <DataField>description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="QTY_SUM">
+        <DataField>QTY_SUM</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Lot_Num">
+        <DataField>Lot_Num</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="expiration_date">
+        <DataField>expiration_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

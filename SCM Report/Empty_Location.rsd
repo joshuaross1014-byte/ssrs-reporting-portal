@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@whid">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH base AS (
+    SELECT
+        L.wh_id,
+        L.location_id,
+        L.status,
+        L.capacity_qty,
+        LEFT(CL.class_id, 3) AS zone
+    FROM t_location L
+    INNER JOIN t_class_loca CL
+        ON  L.wh_id       = CL.wh_id
+        AND L.location_id = CL.location_id
+    WHERE L.type NOT IN ('F')
+      AND L.wh_id = @whid
+      AND CL.class_id IS NOT NULL
+),
+base2 AS (
+    SELECT
+        wh_id,
+        status,
+        capacity_qty,
+        CASE
+            WHEN wh_id = 'WH1' AND zone = 'DRY'
+             AND location_id LIKE 'C%'              THEN '165 WH'
+            ELSE zone
+        END AS zone
+    FROM base
+)
+SELECT
+    wh_id                                                                      AS Warehouse,
+    zone                                                                       AS Storage_Temp,
+    SUM(COALESCE(capacity_qty, 0))                                             AS Total_Location,
+    SUM(CASE WHEN status = 'E' THEN COALESCE(capacity_qty, 0) ELSE 0 END)     AS Empty_Location,
+    CONCAT(
+        CAST(
+            SUM(CASE WHEN status = 'E' THEN COALESCE(capacity_qty, 0) ELSE 0 END) * 100.0
+            / NULLIF(SUM(COALESCE(capacity_qty, 0)), 0)
+        AS DECIMAL(10, 2)),
+        '%'
+    )                                                                          AS [Empty %]
+FROM base2
+WHERE zone IS NOT NULL
+GROUP BY
+    wh_id,
+    zone
+ORDER BY
+    CASE zone
+        WHEN 'DRY'           THEN 1
+        WHEN 'FSH'           THEN 2
+        WHEN 'FRZ'           THEN 3
+        WHEN '165 Warehouse' THEN 4
+        ELSE 99
+    END;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Warehouse">
+        <DataField>Warehouse</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Storage_Temp">
+        <DataField>Storage_Temp</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Total_Location">
+        <DataField>Total_Location</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Empty_Location">
+        <DataField>Empty_Location</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Empty__">
+        <DataField>Empty %</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

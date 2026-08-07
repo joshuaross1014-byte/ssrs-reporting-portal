@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RptDataSource xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Name="SAPB1-CO1">
+  <ConnectionProperties>
+    <Extension>ODBC</Extension>
+    <ConnectString>Dsn=CO1_LIVE</ConnectString>
+  </ConnectionProperties>
+  <DataSourceID>29f7cdf2-d806-4626-b786-caa1a02f4c3b</DataSourceID>
+</RptDataSource>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RptDataSource xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Name="HJ_MSS">
+  <ConnectionProperties>
+    <Extension>SQL</Extension>
+    <ConnectString>Data Source=SQLSERVER-HOST;Initial Catalog=AAD</ConnectString>
+  </ConnectionProperties>
+  <DataSourceID>7fef2611-2d20-469a-9d6a-33db86e3a75f</DataSourceID>
+</RptDataSource>

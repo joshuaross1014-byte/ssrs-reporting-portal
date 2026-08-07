@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <CommandText>SELECT 
+    CONVERT(date, record_create_date) AS record_date,
+    CASE 
+        WHEN order_number LIKE '320%' THEN 'TR_Order'
+        WHEN order_number LIKE '113%' THEN 'Regular_Order'
+    END AS order_group,
+    SUM(quantity_shipped) AS total_quantity_shipped
+FROM [AAD].[dbo].[t_al_host_shipment_detail]
+WHERE wh_id = 'WH1'
+  AND (
+        order_number LIKE '320%' 
+        OR order_number LIKE '113%'
+      )
+  AND record_create_date &gt;= DATEADD(DAY, -30, CAST(GETDATE() AS DATE))
+GROUP BY 
+    CONVERT(date, record_create_date),
+    CASE 
+        WHEN order_number LIKE '320%' THEN 'TR_Order'
+        WHEN order_number LIKE '113%' THEN 'Regular_Order'
+    END
+ORDER BY 
+    record_date,
+    order_group;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="record_date">
+        <DataField>record_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="order_group">
+        <DataField>order_group</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="total_quantity_shipped">
+        <DataField>total_quantity_shipped</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

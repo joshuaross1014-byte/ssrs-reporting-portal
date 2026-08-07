@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <CommandText>SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS DOCNUM,
+    UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE,
+    IFNULL(SUM(T5."Quantity"), 0) AS RECEIVED_QTTY
+FROM "CO1_LIVE"."OPOR" TS0
+INNER JOIN "CO1_LIVE"."POR1" T1 
+    ON TS0."DocEntry" = T1."DocEntry"
+LEFT JOIN "CO1_LIVE"."PDN1" T5 
+    ON  T1."DocEntry" = T5."BaseEntry"
+    AND T1."LineNum"  = T5."BaseLine"
+    AND T5."BaseType" = 22
+INNER JOIN "CO1_LIVE"."OPDN" T6 
+    ON T5."DocEntry" = T6."DocEntry"
+WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+  AND TS0."DocStatus" IN ('O', 'C')
+  AND T1."WhsCode" = 'WH2'
+  AND REPLACE(
+        REPLACE(
+        REPLACE(
+        REPLACE(
+            UPPER(IFNULL(TS0."Comments", '')),
+            ' ', ''
+        ),
+            '-', ''
+        ),
+            '/', ''
+        ),
+            '_', ''
+      ) LIKE '%CAFELAMI%'
+GROUP BY 
+    TS0."DocNum",
+    T1."ItemCode"
+
+UNION ALL
+
+SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TR0."DocNum")))) AS DOCNUM,
+    UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE,
+    IFNULL(SUM(T5."Quantity"), 0) AS RECEIVED_QTTY
+FROM "CO1_LIVE"."OWTQ" TR0
+INNER JOIN "CO1_LIVE"."WTQ1" T1
+    ON TR0."DocEntry" = T1."DocEntry"
+LEFT JOIN "CO1_LIVE"."WTR1" T5
+    ON  T1."DocEntry" = T5."BaseEntry"
+    AND T1."LineNum"  = T5."BaseLine"
+    AND T5."BaseType" = 1250000001
+INNER JOIN "CO1_LIVE"."OWTR" T6
+    ON T5."DocEntry" = T6."DocEntry"
+WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+  AND TR0."DocStatus" IN ('O', 'C')
+  AND T1."WhsCode" = 'WH2'
+  AND REPLACE(
+        REPLACE(
+        REPLACE(
+        REPLACE(
+            UPPER(IFNULL(TR0."Comments", '')),
+            ' ', ''
+        ),
+            '-', ''
+        ),
+            '/', ''
+        ),
+            '_', ''
+      ) LIKE '%CAFELAMI%'
+GROUP BY 
+    TR0."DocNum",
+    T1."ItemCode"</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="DOCNUM">
+        <DataField>DOCNUM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ITEMCODE">
+        <DataField>ITEMCODE</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="RECEIVED_QTTY">
+        <DataField>RECEIVED_QTTY</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

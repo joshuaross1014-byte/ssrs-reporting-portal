@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RptDataSource xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Name="SVC_TEST2">
+  <ConnectionProperties>
+    <Extension>ODBC</Extension>
+    <ConnectString>Dsn=SVC_TEST2</ConnectString>
+  </ConnectionProperties>
+  <DataSourceID>6ae85f98-c807-425d-86ed-da1ceba4ed64</DataSourceID>
+</RptDataSource>

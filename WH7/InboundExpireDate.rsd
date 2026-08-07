@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>SELECT T0.po_number, T0.item_number, T2.item_department AS Department, T0.qty_received, LEFT(T0.lot_number, 6) + '-' + RIGHT(LEFT(T0.lot_number, 16), 10) + '-' + RIGHT(T0.lot_number, 3) AS lot_number, T0.expiration_date, T0.receipt_id, 
+                  T0.wh_id
+FROM     t_al_host_receipt T0, t_item_master T2
+WHERE  T0.item_number = T2.item_number AND (T0.wh_id = 'WH7') AND (T2.wh_id = 'WH7')</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="po_number">
+        <DataField>po_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Department">
+        <DataField>Department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="qty_received">
+        <DataField>qty_received</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="lot_number">
+        <DataField>lot_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="expiration_date">
+        <DataField>expiration_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="receipt_id">
+        <DataField>receipt_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

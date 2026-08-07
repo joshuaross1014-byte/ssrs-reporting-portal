@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO2</DataSourceReference>
+      <CommandText>SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS DOCNUM 
+    ,UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE 
+    ,T2."DistNumber"         AS Serial_Number
+FROM "CO2_LIVE"."ORDR" TS0
+	INNER JOIN "CO2_LIVE"."RDR1" T1 ON TS0."DocEntry" = T1."DocEntry"
+	LEFT JOIN "CO2_LIVE"."DLN1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum" = T5."BaseLine"
+	INNER JOIN "CO2_LIVE"."ODLN" T6 ON T5."DocEntry" = T6."DocEntry"
+	INNER JOIN "CO2_LIVE"."SRI1" T3 ON T5."DocEntry" = T3."BaseEntry"
+	   AND T5."LineNum"  = T3."BaseLinNum"
+	   AND T3."BaseType" = 15       
+	INNER JOIN "CO2_LIVE"."OSRN" T2 ON T3."SysSerial" = T2."SysNumber"
+	   AND T3."ItemCode" = T2."ItemCode"
+	   	
+WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -5)
+  AND TS0."DocStatus" IN ('O', 'C') AND T1."WhsCode" = 'WH4'
+GROUP BY TS0."DocNum", T1."ItemCode", T2."DistNumber" 
+
+UNION ALL
+
+SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TR0."DocNum")))) AS DOCNUM
+    ,UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE
+    ,T2."DistNumber"         AS Serial_Number
+FROM "CO2_LIVE"."OWTQ" TR0
+	INNER JOIN "CO2_LIVE"."WTQ1" T1 ON TR0."DocEntry" = T1."DocEntry"
+	LEFT JOIN "CO2_LIVE"."WTR1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum" = T5."BaseLine" AND T5."BaseType"  = 1250000001
+	INNER JOIN "CO2_LIVE"."OWTR" T6 ON T5."DocEntry" = T6."DocEntry"
+	INNER JOIN "CO2_LIVE"."SRI1" T3 ON T5."DocEntry" = T3."BaseEntry"
+	   AND T5."LineNum"  = T3."BaseLinNum"
+	   AND T3."BaseType" = 67
+	   AND T3."ItemCode"  = T5."ItemCode"       
+	INNER JOIN "CO2_LIVE"."OSRN" T2 ON T3."ItemCode" = T2."ItemCode"
+	   AND T3."SysSerial" = T2."SysNumber"	
+WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -5)
+  AND TR0."DocStatus" IN ('O', 'C') AND T1."FromWhsCod" = 'WH4'
+GROUP BY TR0."DocNum", T1."ItemCode", T2."DistNumber"</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="DOCNUM">
+        <DataField>DOCNUM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ITEMCODE">
+        <DataField>ITEMCODE</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SERIAL_NUMBER">
+        <DataField>SERIAL_NUMBER</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@ShippingDate">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="@Owner">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="@whid">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH SHIPMENT AS
+(
+    SELECT
+        T0.order_number,
+        T0.item_number,
+        T0.lot_number,
+        T0.wh_id,
+        SUM(T0.quantity_shipped) AS Shipped_QTY,
+        MAX(T0.record_create_date) AS Shipped_D_T
+    FROM t_al_host_shipment_detail T0
+    WHERE T0.record_create_date &gt;= @ShippingDate
+      AND T0.wh_id = @whid
+    GROUP BY
+        T0.order_number,
+        T0.item_number,
+        T0.lot_number,
+        T0.wh_id
+),
+ORDER_DETAIL AS
+(
+    SELECT
+        order_number,
+        item_number,
+        MAX(qty) AS SO_QTY
+    FROM t_order_detail
+    GROUP BY
+        order_number,
+        item_number
+)
+
+SELECT
+    ORD.ship_to_code AS Customer,
+    S.order_number AS Order_No,
+    S.item_number AS Item_No,
+    IM.item_department AS Dept,
+    OD.SO_QTY,
+    S.Shipped_QTY,
+
+    CASE
+        WHEN LEN(S.lot_number) &gt;= 9 THEN
+            LEFT(S.lot_number, 6)
+            + '-'
+            + SUBSTRING(S.lot_number, 7, 10)
+            + '-'
+            + RIGHT(S.lot_number, 3)
+        ELSE S.lot_number
+    END AS Batch_No,
+
+    S.Shipped_D_T,
+    S.wh_id,
+    IM.warehouse_owner AS Owner
+
+FROM SHIPMENT S
+
+LEFT JOIN ORDER_DETAIL OD
+    ON OD.order_number = S.order_number
+   AND OD.item_number = S.item_number
+
+OUTER APPLY
+(
+    SELECT TOP (1)
+        T2.item_department,
+        T2.warehouse_owner
+    FROM t_item_master T2
+    WHERE T2.item_number = S.item_number
+      AND T2.wh_id = S.wh_id
+      AND T2.warehouse_owner = @Owner
+    ORDER BY
+        T2.item_number
+) IM
+
+OUTER APPLY
+(
+    SELECT TOP (1)
+        T3.ship_to_code
+    FROM t_order T3
+    WHERE T3.order_number = S.order_number
+    ORDER BY
+        T3.order_number
+) ORD
+
+WHERE IM.warehouse_owner = @Owner
+
+ORDER BY
+    S.wh_id,
+    S.order_number,
+    S.item_number,
+    S.lot_number;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Customer">
+        <DataField>Customer</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Order_No">
+        <DataField>Order_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_No">
+        <DataField>Item_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Dept">
+        <DataField>Dept</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SO_QTY">
+        <DataField>SO_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_QTY">
+        <DataField>Shipped_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Batch_No">
+        <DataField>Batch_No</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Shipped_D_T">
+        <DataField>Shipped_D_T</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Owner">
+        <DataField>Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

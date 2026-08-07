@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SVC_TEST2</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>DateTime</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>DateTime</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>String</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+  T."U_LogDate",
+  T."U_Company",
+  T."U_DocNum",
+  T."U_InvoiceID",
+  T."U_PaymentID"       AS "Airtable Msterdamdatabase",
+  T."U_ConfirmedTime"   AS "Airtable ConfirmedTime"
+FROM "SVC_TEST2"."@ERP_AT_APILOG" T
+WHERE T."U_Status" = 'S'
+  AND T."U_DocNum" IS NOT NULL
+  AND CAST(T."U_LogDate" AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)
+  AND T."U_Company" = ?</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="U_LogDate">
+        <DataField>U_LogDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="U_Company">
+        <DataField>U_Company</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="U_DocNum">
+        <DataField>U_DocNum</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="U_InvoiceID">
+        <DataField>U_InvoiceID</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Airtable_Msterdamdatabase">
+        <DataField>Airtable Msterdamdatabase</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Airtable_ConfirmedTime">
+        <DataField>Airtable ConfirmedTime</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

@@ -1,0 +1,59 @@
+# ---------------------------------------------------------------
+# SSRS / Reporting Services
+# ---------------------------------------------------------------
+
+# Dataset result caches. These contain REAL query result data and the
+# domain account of whoever last ran the report. Never commit these.
+*.data
+
+# Report project user state — contains a serialized CredentialsStore
+# with per-user data source credentials.
+*.rsuser
+
+# ---------------------------------------------------------------
+# Visual Studio
+# ---------------------------------------------------------------
+.vs/
+bin/
+obj/
+*.suo
+*.wsuo
+*.user
+*.userosscache
+*.sln.docstates
+*.vsidx
+*.testlog
+
+# ---------------------------------------------------------------
+# Build / packaging
+# ---------------------------------------------------------------
+*.obj
+*.manifest
+[Dd]ebug/
+[Rr]elease/
+[Dd]ebugLocal/
+
+# ---------------------------------------------------------------
+# Local databases & archives
+# ---------------------------------------------------------------
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.rar
+*.zip
+*.7z
+
+# ---------------------------------------------------------------
+# Local configuration overrides
+# ---------------------------------------------------------------
+# If you localize connection strings, keep them out of version control.
+*.local.rds
+connection.local.*
+
+# ---------------------------------------------------------------
+# OS
+# ---------------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store

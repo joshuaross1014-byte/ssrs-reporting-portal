@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>-- Command type: Text (ODBC)
+DECLARE @TargetDate date = CAST(GETDATE() AS date); -- enter the reference date here (e.g. GETDATE())
+
+SELECT
+    od.item_number                                   AS item_number,
+    im.description                                   AS item_description,
+    SUM(od.qty)                                      AS total_order_qty,
+
+    -- Zone A stock total
+    COALESCE((
+        SELECT SUM(si.actual_qty)
+        FROM t_stored_item si
+        WHERE si.wh_id = 'WH1'
+          AND si.status = 'A'
+          AND (si.location_id LIKE 'A%' OR si.location_id = 'C010911')
+          AND si.item_number = od.item_number
+    ), 0)                                            AS a_zone_total_actual_qty,
+
+    -- RST zone stock total
+    COALESCE((
+        SELECT SUM(si.actual_qty)
+        FROM t_stored_item si
+        WHERE si.wh_id = 'WH1'
+          AND si.status = 'A'
+          AND si.location_id = 'RST'
+          AND si.item_number = od.item_number
+    ), 0)                                            AS rst_zone_total_actual_qty,
+
+    -- Zone B stock total
+    COALESCE((
+        SELECT SUM(si.actual_qty)
+        FROM t_stored_item si
+        WHERE si.wh_id = 'WH1'
+          AND si.status = 'A'
+          AND si.location_id LIKE 'B%'
+          AND si.item_number = od.item_number
+    ), 0)                                            AS b_zone_total_actual_qty,
+
+    -- Zone C stock total
+    COALESCE((
+        SELECT SUM(si.actual_qty)
+        FROM t_stored_item si
+        WHERE si.wh_id = 'WH1'
+          AND si.status = 'A'
+          AND si.location_id IN ('C010111','C010311','C010511','C010711')
+          AND si.item_number = od.item_number
+    ), 0)                                            AS c_zone_total_actual_qty,
+
+    -- Short QTY calc (Zone A stock - matched order total)
+    COALESCE((
+        SELECT SUM(si.actual_qty)
+        FROM t_stored_item si
+        WHERE si.wh_id = 'WH1'
+          AND si.status = 'A'
+          AND (si.location_id LIKE 'A%' OR si.location_id = 'C010911')
+          AND si.item_number = od.item_number
+    ), 0) - SUM(od.qty)                              AS Short_QTY
+
+FROM t_order o
+JOIN t_order_detail od
+  ON od.order_number = o.order_number
+JOIN t_item_master im
+  ON im.item_number = od.item_number
+ AND im.wh_id = 'WH1'
+WHERE o.wh_id = 'WH1'
+  AND od.wh_id = 'WH1'
+  AND od.item_number NOT LIKE '22%'
+  -- [added] filter to orders on/after the entered date
+  AND CAST(o.promised_date AS date) &gt;= @TargetDate 
+GROUP BY
+    od.item_number,
+    im.description
+ORDER BY Short_QTY ASC; -- sort by largest shortage first (optional)</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_description">
+        <DataField>item_description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="total_order_qty">
+        <DataField>total_order_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="a_zone_total_actual_qty">
+        <DataField>a_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="rst_zone_total_actual_qty">
+        <DataField>rst_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="b_zone_total_actual_qty">
+        <DataField>b_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="c_zone_total_actual_qty">
+        <DataField>c_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Short_QTY">
+        <DataField>Short_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

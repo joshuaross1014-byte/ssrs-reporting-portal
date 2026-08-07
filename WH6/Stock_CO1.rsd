@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>String</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+    T0."ItemCode",
+    T1."ItemName",
+    T0."OnHand" AS "Total_Qty",
+    T0."WhsCode",
+    T2."ItmsGrpNam"
+FROM "CO1_LIVE"."OITW" T0
+INNER JOIN "CO1_LIVE"."OITM" T1 ON T0."ItemCode" = T1."ItemCode"
+INNER JOIN "CO1_LIVE"."OITB" T2 ON T1."ItmsGrpCod" = T2."ItmsGrpCod"
+WHERE T0."OnHand" &gt; 0
+    AND T0."WhsCode" = ?
+ORDER BY T0."ItemCode";</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="ItemCode">
+        <DataField>ItemCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItemName">
+        <DataField>ItemName</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Total_QTY">
+        <DataField>Total_Qty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="WhsCode">
+        <DataField>WhsCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItmsGrpNam">
+        <DataField>ItmsGrpNam</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

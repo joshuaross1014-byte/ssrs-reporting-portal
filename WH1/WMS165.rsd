@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>DECLARE @Date date = CAST(GETDATE() AS date);  -- or set any date you want
+-- e.g., two days ahead:  SET @Date = DATEADD(day, 2, CAST(GETDATE() AS date));
+
+;WITH order_items AS (
+    SELECT
+        od.item_number,
+        SUM(od.qty) AS total_order_qty
+    FROM t_order AS o
+    INNER JOIN t_order_detail AS od
+        ON o.order_number = od.order_number
+       AND od.wh_id = 'WH1'
+    WHERE
+        o.wh_id = 'WH1'
+        AND CAST(o.promised_date AS date) = @Date
+    GROUP BY od.item_number
+),
+a_zone_qty AS (
+    SELECT item_number, SUM(actual_qty) AS a_zone_total_actual_qty
+    FROM t_stored_item
+    WHERE wh_id = 'WH1'
+      AND status = 'A'
+      AND (location_id LIKE 'A%' OR location_id = 'C010911')
+    GROUP BY item_number
+),
+rst_zone_qty AS (
+    SELECT item_number, SUM(actual_qty) AS rst_zone_total_actual_qty
+    FROM t_stored_item
+    WHERE wh_id = 'WH1'
+      AND status = 'A'
+      AND location_id = 'RST'
+    GROUP BY item_number
+),
+b_zone_qty AS (
+    SELECT item_number, SUM(actual_qty) AS b_zone_total_actual_qty
+    FROM t_stored_item
+    WHERE wh_id = 'WH1'
+      AND status = 'A'
+      AND location_id LIKE 'B%'
+    GROUP BY item_number
+),
+c_zone_qty AS (
+    SELECT item_number, SUM(actual_qty) AS c_zone_total_actual_qty
+    FROM t_stored_item
+    WHERE wh_id = 'WH1'
+      AND status = 'A'
+      AND location_id IN ('C010111','C010311','C010511','C010711')
+    GROUP BY item_number
+)
+SELECT
+    oi.item_number,
+    im.description AS item_description,
+    oi.total_order_qty,
+    ISNULL(a.a_zone_total_actual_qty, 0)     AS a_zone_total_actual_qty,
+    ISNULL(rst.rst_zone_total_actual_qty, 0) AS rst_zone_total_actual_qty,
+    ISNULL(b.b_zone_total_actual_qty, 0)     AS b_zone_total_actual_qty,
+    ISNULL(c.c_zone_total_actual_qty, 0)     AS c_zone_total_actual_qty,
+    ISNULL(a.a_zone_total_actual_qty, 0) - ISNULL(oi.total_order_qty, 0) AS Short_QTY
+FROM order_items oi
+LEFT JOIN a_zone_qty   a   ON oi.item_number = a.item_number
+LEFT JOIN rst_zone_qty rst ON oi.item_number = rst.item_number
+LEFT JOIN b_zone_qty   b   ON oi.item_number = b.item_number
+LEFT JOIN c_zone_qty   c   ON oi.item_number = c.item_number
+INNER JOIN t_item_master im
+    ON oi.item_number = im.item_number
+   AND im.wh_id = 'WH1'
+WHERE oi.item_number NOT LIKE '22%'
+ORDER BY Short_QTY, oi.item_number;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_description">
+        <DataField>item_description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="total_order_qty">
+        <DataField>total_order_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="a_zone_total_actual_qty">
+        <DataField>a_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="rst_zone_total_actual_qty">
+        <DataField>rst_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="b_zone_total_actual_qty">
+        <DataField>b_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="c_zone_total_actual_qty">
+        <DataField>c_zone_total_actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Short_QTY">
+        <DataField>Short_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

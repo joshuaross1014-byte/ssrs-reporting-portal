@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>WITH T0 AS (
+    SELECT
+        item_number,
+        location_id,
+        actual_qty,
+        expiration_date,
+        MIN(expiration_date) OVER (PARTITION BY item_number) AS mindate,
+        ROW_NUMBER() OVER (
+            PARTITION BY item_number
+            ORDER BY expiration_date ASC, location_id ASC
+        ) AS rn
+    FROM t_stored_item
+    WHERE wh_id = @WhsPrefix
+      AND SUBSTRING(location_id, 6, 1) &lt;&gt; '1'
+      AND location_id NOT IN ('OST', 'RST', 'IOSTG')
+),
+T1 AS (
+    SELECT
+        item_number,
+        location_id,
+        actual_qty,
+        expiration_date,
+        MIN(expiration_date) OVER (PARTITION BY item_number) AS mindate,
+        ROW_NUMBER() OVER (
+            PARTITION BY item_number
+            ORDER BY expiration_date ASC, location_id ASC
+        ) AS rn
+    FROM t_stored_item
+    WHERE wh_id =@WhsPrefix
+      AND SUBSTRING(location_id, 6, 1) = '1'
+)
+SELECT
+    T0.item_number,
+    T0.mindate,              
+    T0.location_id,
+    T0.actual_qty,
+    T1.item_number  AS item_number_1,
+    T1.mindate      AS mindate_1,      
+    T1.location_id  AS location_id_1,
+    T1.actual_qty   AS actual_qty_1,
+    T0.expiration_date
+FROM T0
+LEFT JOIN T1
+  ON T0.item_number = T1.item_number
+ AND T1.rn = 1               
+WHERE T0.rn = 1              
+  AND T0.mindate &lt; T1.mindate
+ORDER BY T0.location_id</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="mindate">
+        <DataField>mindate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="location_id">
+        <DataField>location_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="actual_qty">
+        <DataField>actual_qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="item_number_1">
+        <DataField>item_number_1</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="mindate_1">
+        <DataField>mindate_1</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="location_id_1">
+        <DataField>location_id_1</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="actual_qty_1">
+        <DataField>actual_qty_1</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="expiration_date">
+        <DataField>expiration_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

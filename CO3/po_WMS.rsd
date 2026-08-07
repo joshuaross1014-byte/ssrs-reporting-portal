@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>SELECT
+    T0.po_number AS HJ_Order,
+    T0.item_number AS HJ_Item,
+    SUM(
+        CASE 
+            WHEN T0.lot_number IS NULL THEN 1
+            ELSE T0.qty_received
+        END
+    ) AS HJ_Received_QTY,
+    CONVERT(VARCHAR(10), MAX(T0.record_create_date), 23) AS HJ_Date,
+    MAX(T0.warehouse_owner) AS HJ_Owner,
+    T0.wh_id AS Warehouse
+FROM t_al_host_receipt T0
+    LEFT JOIN t_al_host_receipt_sn T1 
+        ON T0.al_host_receipt_id = T1.al_host_receipt_id
+WHERE
+    EXISTS (
+        SELECT 1 FROM t_al_host_po_comment T2
+        WHERE T2.po_number = T0.po_number
+          AND UPPER(T2.comment_text) LIKE '%CAFE%'
+    )
+    AND (T0.po_number LIKE '21%' OR T0.po_number LIKE '32%')
+    AND T0.record_create_date &gt;= DATEADD(DAY, -7, CAST(GETDATE() AS DATE))
+    AND T0.wh_id = 'WH2'
+GROUP BY
+    T0.po_number,
+    T0.item_number,
+    T0.wh_id;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="HJ_Order">
+        <DataField>HJ_Order</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Item">
+        <DataField>HJ_Item</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Received_QTY">
+        <DataField>HJ_Received_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Date">
+        <DataField>HJ_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Owner">
+        <DataField>HJ_Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse">
+        <DataField>Warehouse</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

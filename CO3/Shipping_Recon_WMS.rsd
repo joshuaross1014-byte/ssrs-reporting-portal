@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>SELECT 
+    T0.order_number,
+    MAX(T3.ship_to_code) AS ship_to_code,
+    T1.serial_number AS serial,
+    T1.catch_weight,    
+    SUM(T1.catch_weight) OVER(PARTITION BY T0.order_number, T0.item_number) AS Total_Weight,
+    T0.item_number,
+    T4.item_department,
+    SUM(T0.quantity_shipped) AS QTY,
+    CASE 
+        WHEN T1.serial_number IS NOT NULL THEN 1
+        ELSE NULL 
+    END AS serial_QTY,
+    MAX(LEFT(T0.lot_number, 6) + '-' + SUBSTRING(T0.lot_number, 7, 10) + '-' + RIGHT(T0.lot_number, 3)) AS lot_number,    
+    MAX(T0.record_create_date) AS record_create_date,
+    MAX(T3.warehouse_owner) AS warehouse_owner,
+    MAX(T0.hu_id) AS hu_id
+FROM t_al_host_shipment_detail T0 WITH(NOLOCK)
+    LEFT JOIN t_al_host_shipment_detail_sn T1 WITH(NOLOCK) ON T0.shipment_detail_id = T1.shipment_detail_id
+    INNER JOIN t_order T3 WITH(NOLOCK) ON T0.order_number = T3.order_number
+    INNER JOIN t_item_master T4 WITH(NOLOCK) ON T0.item_number = T4.item_number AND T0.wh_id = T4.wh_id
+WHERE
+    EXISTS (
+        SELECT 1 FROM t_al_host_order_comment T2 WITH(NOLOCK)
+        WHERE T2.order_number = T0.order_number
+          AND UPPER(T2.comment_text) LIKE '%CAFE%'
+    )
+  AND (T0.order_number LIKE '11%' OR T0.order_number LIKE '32%') 
+  AND (T0.record_create_date &gt;= DATEADD(DAY, -7, CONVERT(VARCHAR(10), GETDATE(), 120))) 
+  AND (T0.wh_id = 'WH2')
+GROUP BY 
+    T0.order_number, 
+    T0.item_number, 
+    T4.item_department,
+    T1.packerhouse_id, 
+    T1.serial_number,
+    T1.catch_weight
+ORDER BY 1, 4;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="order_number">
+        <DataField>order_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ship_to_code">
+        <DataField>ship_to_code</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="serial">
+        <DataField>serial</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="catch_weight">
+        <DataField>catch_weight</DataField>
+        <rd:TypeName>System.Single</rd:TypeName>
+      </Field>
+      <Field Name="Total_Weight">
+        <DataField>Total_Weight</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_department">
+        <DataField>item_department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="QTY">
+        <DataField>QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="serial_QTY">
+        <DataField>serial_QTY</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="lot_number">
+        <DataField>lot_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="record_create_date">
+        <DataField>record_create_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="warehouse_owner">
+        <DataField>warehouse_owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="hu_id">
+        <DataField>hu_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SVC</DataSourceReference>
+      <CommandText>WITH Inv AS (
+  SELECT
+      T0."DocEntry", T0."DocNum", T0."DocDate",
+      T0."CardCode", T0."CardName", T0."NumAtCard"
+  FROM "SVC_PROD".OINV T0
+  WHERE T0."CANCELED"='N'
+    AND T0."DocDate" BETWEEN '2026-03-01' AND '2026-03-03'
+    AND (T0."CardName" = 'Online ORD')-- OR [%VendorName] = 'ALL')
+    AND T0."NumAtCard" IS NOT NULL
+    AND LENGTH(TRIM(T0."NumAtCard")) &gt; 0
+),
+
+SO_AllTime_Set AS (
+  SELECT I."DocEntry" AS "InvEntry", O."DocEntry" AS "SoEntry"
+  FROM Inv I
+  JOIN "SVC_PROD".ORDR O
+    ON O."CANCELED"='N'
+   AND O."CardCode"  = I."CardCode"
+   AND O."NumAtCard" = I."NumAtCard"
+),
+
+SO_Item_Qty AS (
+  SELECT
+      S."InvEntry",
+      R."ItemCode",
+      MIN(R."Dscription") AS "SO Description",
+      SUM(R."Quantity") AS "SOQty_AllTime"
+  FROM SO_AllTime_Set S
+  JOIN "SVC_PROD".RDR1 R ON R."DocEntry" = S."SoEntry"
+  GROUP BY S."InvEntry", R."ItemCode"
+),
+
+AR17_Item AS (
+  SELECT
+      S."InvEntry",
+      L."ItemCode",
+      SUM(L."Quantity") AS "ARQty17"
+  FROM "SVC_PROD".OINV I0
+  JOIN "SVC_PROD".INV1 L
+    ON L."DocEntry" = I0."DocEntry"
+   AND I0."CANCELED"='N'
+   AND L."BaseType"=17
+  JOIN SO_AllTime_Set S
+    ON S."SoEntry" = L."BaseEntry"
+  GROUP BY S."InvEntry", L."ItemCode"
+),
+
+AR15_Item AS (
+  SELECT
+      S."InvEntry",
+      L."ItemCode",
+      SUM(L."Quantity") AS "ARQty15"
+  FROM "SVC_PROD".OINV I0
+  JOIN "SVC_PROD".INV1 L
+    ON L."DocEntry" = I0."DocEntry"
+   AND I0."CANCELED"='N'
+   AND L."BaseType"=15
+  JOIN "SVC_PROD".DLN1 D
+    ON D."DocEntry" = L."BaseEntry"
+   AND D."LineNum"  = L."BaseLine"
+   AND D."BaseType" = 17
+  JOIN SO_AllTime_Set S
+    ON S."SoEntry" = D."BaseEntry"
+  GROUP BY S."InvEntry", L."ItemCode"
+),
+AR_Item_Qty AS (
+  SELECT
+      "InvEntry",
+      "ItemCode",
+      SUM("ARQty") AS "ARQty_AllTime"
+  FROM (
+      SELECT A17."InvEntry", A17."ItemCode", COALESCE(A17."ARQty17",0) AS "ARQty" FROM AR17_Item A17
+      UNION ALL
+      SELECT A15."InvEntry", A15."ItemCode", COALESCE(A15."ARQty15",0) AS "ARQty" FROM AR15_Item A15
+  )
+  GROUP BY "InvEntry", "ItemCode"
+)
+
+SELECT
+  I."DocNum"    AS "AR Number",
+  I."DocDate"   AS "AR Date",
+  I."CardCode"  AS "Customer Code",
+  I."CardName"  AS "Customer Name",
+  I."NumAtCard" AS "Customer Ref",
+
+  SOI."ItemCode",
+  SOI."SO Description" AS "Item Description",
+
+  COALESCE(SOI."SOQty_AllTime",0) AS "SO Qty",
+  COALESCE(ARI."ARQty_AllTime",0) AS "AR Qty",
+  COALESCE(SOI."SOQty_AllTime",0) - COALESCE(ARI."ARQty_AllTime",0) AS "Short Qty"
+
+FROM Inv I
+LEFT JOIN SO_Item_Qty SOI
+  ON SOI."InvEntry" = I."DocEntry"
+LEFT JOIN AR_Item_Qty ARI
+  ON ARI."InvEntry" = I."DocEntry"
+ AND ARI."ItemCode" = SOI."ItemCode"
+
+ORDER BY
+  I."DocNum",
+  SOI."ItemCode";</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="AR_Number">
+        <DataField>AR Number</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="AR_Date">
+        <DataField>AR Date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="Customer_Code">
+        <DataField>Customer Code</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Customer_Name">
+        <DataField>Customer Name</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Customer_Ref">
+        <DataField>Customer Ref</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItemCode">
+        <DataField>ItemCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_Description">
+        <DataField>Item Description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="SO_Qty">
+        <DataField>SO Qty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="AR_Qty">
+        <DataField>AR Qty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="Short_Qty">
+        <DataField>Short Qty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

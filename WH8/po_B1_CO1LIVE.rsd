@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>String</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>String</rd:DbType>
+        </DataSetParameter>
+        <DataSetParameter Name="?">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>String</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+    NET.DOCNUM   AS DOCNUM,
+    NET.ITEMCODE AS ITEMCODE,
+    IFNULL(SUM(NET.RECV_QTY), 0) AS RECEIVED_QTTY,
+    IFNULL(SUM(NET.RTRN_QTY), 0) AS RETURNED_QTTY
+FROM (SELECT
+        UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS DOCNUM
+        ,UPPER(RTRIM(LTRIM(T1."ItemCode")))           AS ITEMCODE
+        ,T5."Quantity"                                AS RECV_QTY
+        ,CAST(0 AS DECIMAL(19,6))                     AS RTRN_QTY
+    FROM "CO1_LIVE"."OPOR" TS0
+    INNER JOIN "CO1_LIVE"."POR1" T1 ON TS0."DocEntry" = T1."DocEntry"
+    INNER JOIN "CO1_LIVE"."PDN1" T5
+        ON T1."DocEntry" = T5."BaseEntry"
+       AND T1."LineNum"  = T5."BaseLine"
+       AND T5."BaseType" = 22                                   
+    INNER JOIN "CO1_LIVE"."OPDN" T6 ON T5."DocEntry" = T6."DocEntry"
+    WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+      AND TS0."DocStatus" IN ('O', 'C')
+      AND T1."WhsCode"   = ?
+      AND T6."CANCELED"  = 'N'                                  
+
+    UNION ALL
+
+    SELECT
+        UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS DOCNUM
+        ,UPPER(RTRIM(LTRIM(R1."ItemCode")))           AS ITEMCODE
+        ,-1 * R1."Quantity"                           AS RECV_QTY
+        ,R1."Quantity"                                AS RTRN_QTY
+    FROM "CO1_LIVE"."OPOR" TS0
+    INNER JOIN "CO1_LIVE"."POR1" T1 ON TS0."DocEntry" = T1."DocEntry"
+    INNER JOIN "CO1_LIVE"."PDN1" T5
+        ON T1."DocEntry" = T5."BaseEntry"
+       AND T1."LineNum"  = T5."BaseLine"
+       AND T5."BaseType" = 22
+    INNER JOIN "CO1_LIVE"."OPDN" T6 ON T5."DocEntry" = T6."DocEntry"
+    INNER JOIN "CO1_LIVE"."RPD1" R1
+        ON R1."BaseType"  = 20                                  
+       AND R1."BaseEntry" = T5."DocEntry"
+       AND R1."BaseLine"  = T5."LineNum"
+    INNER JOIN "CO1_LIVE"."ORPD" R0 ON R1."DocEntry" = R0."DocEntry"
+    WHERE TO_DATE(T6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+      AND TS0."DocStatus" IN ('O', 'C')
+      AND T1."WhsCode"   = ?
+      AND T6."CANCELED"  = 'N'
+      AND R0."CANCELED"  = 'N'                                  
+
+    UNION ALL
+
+    SELECT
+        UPPER(RTRIM(LTRIM(TO_VARCHAR(TR0."DocNum")))) AS DOCNUM
+        ,UPPER(RTRIM(LTRIM(W1."ItemCode")))           AS ITEMCODE
+        ,W5."Quantity"                                AS RECV_QTY
+        ,CAST(0 AS DECIMAL(19,6))                     AS RTRN_QTY
+    FROM "CO1_LIVE"."OWTQ" TR0
+    INNER JOIN "CO1_LIVE"."WTQ1" W1 ON TR0."DocEntry" = W1."DocEntry"
+    INNER JOIN "CO1_LIVE"."WTR1" W5
+        ON W1."DocEntry" = W5."BaseEntry"
+       AND W1."LineNum"  = W5."BaseLine"
+    INNER JOIN "CO1_LIVE"."OWTR" W6 ON W5."DocEntry" = W6."DocEntry"
+    WHERE TO_DATE(W6."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -7)
+      AND TR0."DocStatus" IN ('O', 'C')
+      AND W1."WhsCode"   = ?
+      AND W6."CANCELED"  = 'N'                                  
+) NET
+GROUP BY NET.DOCNUM, NET.ITEMCODE;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="DOCNUM">
+        <DataField>DOCNUM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ITEMCODE">
+        <DataField>ITEMCODE</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="RECEIVED_QTTY">
+        <DataField>RECEIVED_QTTY</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="RETURNED_QTTY">
+        <DataField>RETURNED_QTTY</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

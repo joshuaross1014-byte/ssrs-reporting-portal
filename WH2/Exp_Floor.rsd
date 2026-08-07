@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <CommandText>WITH FirstFloor AS (
+    SELECT
+        item_number,
+        expiration_date      AS mindate_1F,
+        location_id          AS location_1F,
+        actual_qty           AS qty_1F,
+        ROW_NUMBER() OVER (
+            PARTITION BY item_number
+            ORDER BY expiration_date ASC      
+        ) AS rn
+    FROM t_stored_item
+    WHERE wh_id = 'WH2'
+      AND SUBSTRING(location_id, 6, 1) = '1'  
+),
+OtherFloors AS (
+    SELECT
+        item_number,
+        MIN(expiration_date) AS mindate_other,
+        location_id,
+        SUM(actual_qty)      AS qty_other
+    FROM t_stored_item
+    WHERE wh_id = 'WH2'
+      AND SUBSTRING(location_id, 6, 1) != '1'         
+      AND location_id NOT IN ('OST', 'RST', 'IOSTG')  
+    GROUP BY item_number, location_id
+)
+SELECT
+    O.item_number,
+    O.mindate_other        AS Other_Floor_Expdate,
+    O.location_id          AS Other_Floor_Location,
+    O.qty_other            AS Other_Floor_Qty,
+    F.mindate_1F           AS First_Floor_Expdate,
+    F.location_1F          AS First_Floor_Location,
+    F.qty_1F               AS First_Floor_Qty
+FROM OtherFloors O
+JOIN FirstFloor F
+    ON O.item_number = F.item_number
+   AND F.rn = 1                    
+WHERE O.mindate_other &lt; F.mindate_1F
+ORDER BY    
+    O.item_number, O.location_id;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Other_Floor_Expdate">
+        <DataField>Other_Floor_Expdate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="Other_Floor_Location">
+        <DataField>Other_Floor_Location</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Other_Floor_Qty">
+        <DataField>Other_Floor_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="First_Floor_Expdate">
+        <DataField>First_Floor_Expdate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="First_Floor_Location">
+        <DataField>First_Floor_Location</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="First_Floor_Qty">
+        <DataField>First_Floor_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

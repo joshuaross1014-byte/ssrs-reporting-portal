@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>SELECT DISTINCT
+       T0.order_number,
+       T0.promised_date
+FROM t_order T0
+JOIN t_order_detail T1
+  ON T0.order_number = T1.order_number
+WHERE T0.wh_id = 'WH1'
+  AND T0.promised_date &gt;= DATEADD(DAY, -3, CAST(GETDATE() AS date))</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="order_number">
+        <DataField>order_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="promised_date">
+        <DataField>promised_date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

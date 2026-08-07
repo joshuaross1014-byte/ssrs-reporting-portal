@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <CommandText>SELECT *
+FROM (
+    SELECT
+        'CO1_LIVE'          AS "Database",
+        'None'              AS "ManageType",
+        T0."ItemCode",
+        T0."ItemName",
+        T0."InvntryUom"     AS "UoM",
+        ''                  AS "BatchOrSerialNum",
+        NULL                AS "ExpDate",
+        NULL                AS "MnfDate",
+        T1."WhsCode",
+        T1."OnHand"         AS "Quantity",
+        T1."OnHand"         AS "TotalOnHand",
+        T1."IsCommited"     AS "Committed",
+        T1."OnOrder",
+        T1."OnHand" - T1."IsCommited" + T1."OnOrder" AS "Available"
+    FROM "CO1_LIVE"."OITM" T0
+        INNER JOIN "CO1_LIVE"."OITW" T1 ON T0."ItemCode" = T1."ItemCode"
+    WHERE T1."WhsCode" = 'WH2'
+      AND T0."ManBtchNum" = 'N'
+      AND T0."ManSerNum"  = 'N'
+      AND T1."OnHand" &lt;&gt; 0
+
+    UNION ALL
+
+    SELECT
+        'CO1_LIVE'          AS "Database",
+        'Batch'             AS "ManageType",
+        T0."ItemCode",
+        T0."ItemName",
+        T0."InvntryUom"     AS "UoM",
+        T2."DistNumber"     AS "BatchOrSerialNum",
+        T2."ExpDate",
+        T2."MnfDate",
+        T1."WhsCode",
+        T3."Quantity"       AS "Quantity",
+        T1."OnHand"         AS "TotalOnHand",
+        T1."IsCommited"     AS "Committed",
+        T1."OnOrder",
+        T1."OnHand" - T1."IsCommited" + T1."OnOrder" AS "Available"
+    FROM "CO1_LIVE"."OITM" T0
+        INNER JOIN "CO1_LIVE"."OITW" T1 ON T0."ItemCode" = T1."ItemCode"
+        INNER JOIN "CO1_LIVE"."OBTN" T2 ON T0."ItemCode" = T2."ItemCode"
+        INNER JOIN "CO1_LIVE"."OIBT" T3 ON T2."ItemCode" = T3."ItemCode"
+                                        AND T2."SysNumber" = T3."SysNumber"
+                                        AND T3."WhsCode" = T1."WhsCode"
+    WHERE T1."WhsCode" = 'WH2'
+      AND T0."ManBtchNum" = 'Y'
+      AND T3."Quantity" &lt;&gt; 0
+
+) A
+ORDER BY "ManageType", "ItemCode", "BatchOrSerialNum";</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Database">
+        <DataField>Database</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ManageType">
+        <DataField>ManageType</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItemCode">
+        <DataField>ItemCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItemName">
+        <DataField>ItemName</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="UoM">
+        <DataField>UoM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="BatchOrSerialNum">
+        <DataField>BatchOrSerialNum</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ExpDate">
+        <DataField>ExpDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="MnfDate">
+        <DataField>MnfDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="WhsCode">
+        <DataField>WhsCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Quantity">
+        <DataField>Quantity</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="TotalOnHand">
+        <DataField>TotalOnHand</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="Committed">
+        <DataField>Committed</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="OnOrder">
+        <DataField>OnOrder</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="Available">
+        <DataField>Available</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

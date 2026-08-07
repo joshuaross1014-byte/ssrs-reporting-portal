@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+    ord.order_number             AS Order_Number,
+    pkd.status                   AS Pick_Status,
+    ord.item_description         AS Item_Description,
+    ord.item_number              AS Item_Numbr,
+    SUM(pkd.planned_quantity - pkd.picked_quantity)
+        - COALESCE(alo_sum.quantity, 0) AS Unallocated_Qty,
+    ord.qty                      AS Order_Qty,
+    pkd.wave_id                  AS Wave_ID,
+    CAST(orm.promised_date AS DATE)     AS Promised_Date,
+    -- on-hand (non-OST, all statuses) minus total allocated for the item
+    MAX(ISNULL(inv.on_hand_nonost, 0)) - MAX(ISNULL(alo_item.alloc_qty, 0)) AS Actual_Qty,
+    -- numeric priority code (same branch order as the reason text, so they always agree)
+    CASE
+        WHEN MAX(ISNULL(inv.on_hand_nonost,0)) + MAX(ISNULL(inv.ost_qty,0)) &lt;= 0             THEN 1
+        WHEN MAX(ISNULL(inv.pickable_avail_qty,0)) - MAX(ISNULL(alo_item.alloc_qty,0)) &gt; 0   THEN 6
+        WHEN MAX(ISNULL(inv.hold_qty,0)) &gt; 0                                                  THEN 2
+        WHEN MAX(ISNULL(inv.unpickable_qty,0)) &gt; 0                                            THEN 3
+        WHEN MAX(ISNULL(inv.ost_qty,0)) &gt; 0                                                   THEN 4
+        ELSE                                                                                       5
+    END                          AS Reason_Code,
+    CASE
+        WHEN MAX(ISNULL(inv.on_hand_nonost,0)) + MAX(ISNULL(inv.ost_qty,0)) &lt;= 0             THEN 'No inventory'
+        WHEN MAX(ISNULL(inv.pickable_avail_qty,0)) - MAX(ISNULL(alo_item.alloc_qty,0)) &gt; 0   THEN 'Available - not yet allocated (release/allocate wave)'
+        WHEN MAX(ISNULL(inv.hold_qty,0)) &gt; 0                                                  THEN 'Inventory on hold'
+        WHEN MAX(ISNULL(inv.unpickable_qty,0)) &gt; 0                                            THEN 'Inventory in unpickable location(s)'
+        WHEN MAX(ISNULL(inv.ost_qty,0)) &gt; 0                                                   THEN 'Inventory staged for outbound (OST)'
+        ELSE 'Insufficient inventory (committed to other orders)'
+    END                          AS Unalloc_Reason,
+    orm.warehouse_owner          AS Warehouse_Owner
+FROM t_order_detail ord
+    INNER JOIN t_order orm
+        ON ord.order_id = orm.order_id
+    INNER JOIN t_item_master itm
+        ON ord.wh_id = itm.wh_id
+       AND ord.item_number = itm.item_number
+    INNER JOIN t_pick_detail pkd
+        ON ord.wh_id        = pkd.wh_id
+       AND ord.order_number = pkd.order_number
+       AND ord.item_number  = pkd.item_number
+       AND ord.line_number  = pkd.line_number
+    -- line-level allocated qty (drives Unallocated_Qty)
+    LEFT JOIN (
+        SELECT pkd1.wh_id, pkd1.order_number, pkd1.item_number, pkd1.line_number,
+               SUM(alo.quantity) AS quantity
+        FROM t_pick_detail pkd1
+            LEFT JOIN t_allocation alo ON pkd1.pick_id = alo.pick_id
+        WHERE pkd1.wh_id = @WhsPrefix
+        GROUP BY pkd1.wh_id, pkd1.order_number, pkd1.item_number, pkd1.line_number
+    ) AS alo_sum
+        ON alo_sum.wh_id        = pkd.wh_id
+       AND alo_sum.order_number = pkd.order_number
+       AND alo_sum.item_number  = pkd.item_number
+       AND alo_sum.line_number  = pkd.line_number
+    -- item-level inventory profile (drives Actual_Qty + reason)
+    LEFT JOIN (
+        SELECT sto.wh_id, sto.item_number,
+            SUM(CASE WHEN sto.location_id &lt;&gt; 'OST' THEN sto.actual_qty ELSE 0 END) AS on_hand_nonost,
+            SUM(CASE WHEN sto.location_id =  'OST' THEN sto.actual_qty ELSE 0 END) AS ost_qty,
+            SUM(CASE WHEN sto.status = 'A' AND sto.location_id &lt;&gt; 'OST'
+                      AND ISNULL(loc.picking_flow,'') &lt;&gt; '' AND ISNULL(loc.pick_area,'') &lt;&gt; ''
+                      AND ISNULL(loc.status,'') &lt;&gt; 'I'
+                     THEN sto.actual_qty ELSE 0 END) AS pickable_avail_qty,
+            SUM(CASE WHEN sto.status IN ('H','U') AND sto.location_id &lt;&gt; 'OST'
+                     THEN sto.actual_qty ELSE 0 END) AS hold_qty,
+            SUM(CASE WHEN sto.status = 'A' AND sto.location_id &lt;&gt; 'OST'
+                      AND (ISNULL(loc.picking_flow,'') = '' OR ISNULL(loc.pick_area,'') = '' OR ISNULL(loc.status,'') = 'I')
+                     THEN sto.actual_qty ELSE 0 END) AS unpickable_qty
+        FROM t_stored_item sto WITH (NOLOCK)
+            LEFT JOIN t_location loc WITH (NOLOCK)
+                ON loc.wh_id = sto.wh_id AND loc.location_id = sto.location_id
+        WHERE sto.wh_id = @WhsPrefix
+        GROUP BY sto.wh_id, sto.item_number
+    ) AS inv
+        ON inv.wh_id = ord.wh_id AND inv.item_number = ord.item_number
+    -- item-level total allocated qty
+    LEFT JOIN (
+        SELECT wh_id, item_number, SUM(quantity) AS alloc_qty
+        FROM t_allocation WITH (NOLOCK)
+        WHERE wh_id = @WhsPrefix
+        GROUP BY wh_id, item_number
+    ) AS alo_item
+        ON alo_item.wh_id = ord.wh_id AND alo_item.item_number = ord.item_number
+WHERE ord.wh_id = @WhsPrefix
+  AND orm.promised_date &gt;= GETDATE()
+GROUP BY
+    ord.line_number,
+    ord.order_number,
+    pkd.wave_id,
+    ord.item_number,
+    itm.display_item_number,
+    CAST(orm.promised_date AS DATE),
+    ord.lot_number,
+    ord.qty,
+    alo_sum.quantity,
+    ord.item_description,
+    pkd.status,
+    orm.warehouse_owner
+HAVING
+    SUM(pkd.planned_quantity - pkd.picked_quantity)
+        - COALESCE(alo_sum.quantity, 0) &gt; 0
+ORDER BY
+    Promised_Date,     -- 1. promised date
+    Reason_Code,       -- 2. reason (priority order)
+    Item_Numbr,        -- 3. item number
+    Order_Number;      -- 4. order number</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Order_Number">
+        <DataField>Order_Number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Pick_Status">
+        <DataField>Pick_Status</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_Description">
+        <DataField>Item_Description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_Numbr">
+        <DataField>Item_Numbr</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Unallocated_Qty">
+        <DataField>Unallocated_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Order_Qty">
+        <DataField>Order_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Wave_ID">
+        <DataField>Wave_ID</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Promised_Date">
+        <DataField>Promised_Date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="Actual_Qty">
+        <DataField>Actual_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Reason_Code">
+        <DataField>Reason_Code</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="Unalloc_Reason">
+        <DataField>Unalloc_Reason</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse_Owner">
+        <DataField>Warehouse_Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

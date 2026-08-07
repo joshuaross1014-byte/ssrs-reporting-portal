@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT 
+    T0.wh_id,
+    T1.warehouse_owner, 
+    T0.item_number, 
+    T1.description, 
+    SUM(T0.actual_qty) AS Actual_Qty,
+    T1.item_department
+FROM t_stored_item T0 WITH(NOLOCK)
+INNER JOIN t_item_master T1 WITH(NOLOCK)
+    ON T0.item_number = T1.item_number 
+    AND T0.wh_id = T1.wh_id
+WHERE T0.wh_id = @WhsPrefix
+GROUP BY 
+    T0.wh_id, 
+    T1.warehouse_owner, 
+    T0.item_number, 
+    T1.description,
+    T1.item_department
+HAVING SUM(T0.actual_qty) &gt; 0
+ORDER BY 
+    T0.wh_id,                      
+    T0.item_number</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="wh_id">
+        <DataField>wh_id</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="warehouse_owner">
+        <DataField>warehouse_owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="description">
+        <DataField>description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Actual_Qty">
+        <DataField>Actual_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="item_department">
+        <DataField>item_department</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

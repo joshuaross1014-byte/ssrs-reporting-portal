@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <CommandText>SELECT 
+    T0."ItemCode", 
+    T1."ItemName", 
+    SUM(T0."Quantity") AS "Total_Qty",
+    T0."WhsCode"
+FROM "CO1_LIVE"."OIBT" T0
+INNER JOIN "CO1_LIVE"."OITM" T1 ON T0."ItemCode" = T1."ItemCode"
+WHERE T0."Quantity" &gt; 0 
+  AND T0."WhsCode" = 'WH2'
+  AND T1."ItemName" like '%CAFÉ%'
+GROUP BY T0."ItemCode", T1."ItemName", T0."WhsCode"
+
+UNION ALL
+
+SELECT 
+    T0."ItemCode", 
+    T1."ItemName", 
+    T0."OnHand" AS "Total_Qty",
+    T0."WhsCode"
+FROM "CO1_LIVE"."OITW" T0
+INNER JOIN "CO1_LIVE"."OITM" T1 ON T0."ItemCode" = T1."ItemCode"
+WHERE T1."ManBtchNum" = 'N'
+  AND T1."ManSerNum" = 'N'
+  AND T0."WhsCode" = 'WH2'
+  AND T1."ItemName" like '%CAFÉ%'
+  AND T0."OnHand" &gt; 0
+
+ORDER BY "ItemCode";</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="ItemCode">
+        <DataField>ItemCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ItemName">
+        <DataField>ItemName</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Total_QTY">
+        <DataField>Total_Qty</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+      <Field Name="WhsCode">
+        <DataField>WhsCode</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

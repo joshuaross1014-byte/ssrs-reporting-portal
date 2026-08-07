@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO1</DataSourceReference>
+      <CommandText>SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TS0."DocNum")))) AS DOCNUM -- B1 Document Number
+    ,UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE -- B1 Item Code
+    ,T7."BatchNum"         AS Batch_Number
+    ,T7."Quantity"         AS Batch_Quantity
+    --,IFNULL(SUM(T5."Quantity"), 0) AS SHIPPED_QTTY -- B1 Shipped Quantity (formerly IFNULL_SUM_Q)
+FROM "CO1_LIVE"."ORDR" TS0
+	INNER JOIN "CO1_LIVE"."RDR1" T1 ON TS0."DocEntry" = T1."DocEntry"
+	LEFT JOIN "CO1_LIVE"."DLN1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum" = T5."BaseLine"
+	INNER JOIN "CO1_LIVE"."ODLN" T6 ON T5."DocEntry" = T6."DocEntry"
+	INNER JOIN "CO1_LIVE"."IBT1" T7 ON T5."ItemCode" = T7."ItemCode" 
+                     AND T5."DocEntry" = T7."BaseEntry" 
+                     AND T5."LineNum" = T7."BaseLinNum"
+                     AND T7."BaseType" = 15 
+WHERE TO_DATE(T6."DocDate") &gt;= '2025-09-15'
+  AND TS0."DocStatus" IN ('O', 'C') AND T1."WhsCode" = 'WH6'
+GROUP BY TS0."DocNum", T1."ItemCode", T7."BatchNum", T7."Quantity" 
+
+UNION ALL
+
+SELECT
+    UPPER(RTRIM(LTRIM(TO_VARCHAR(TR0."DocNum")))) AS DOCNUM
+    ,UPPER(RTRIM(LTRIM(T1."ItemCode"))) AS ITEMCODE
+    ,T7."BatchNum"         AS Batch_Number
+    ,T7."Quantity"         AS Batch_Quantity
+    --,IFNULL(SUM(T5."Quantity"), 0) AS SHIPPED_QTTY
+FROM "CO1_LIVE"."OWTQ" TR0
+	INNER JOIN "CO1_LIVE"."WTQ1" T1 ON TR0."DocEntry" = T1."DocEntry"
+	LEFT JOIN "CO1_LIVE"."WTR1" T5 ON T1."DocEntry" = T5."BaseEntry" AND T1."LineNum" = T5."BaseLine"
+	INNER JOIN "CO1_LIVE"."OWTR" T6 ON T5."DocEntry" = T6."DocEntry"
+    INNER JOIN "CO1_LIVE"."IBT1" T7 ON T7."BaseEntry" = T5."DocEntry"
+                      AND T7."BaseLinNum" = T5."LineNum"
+                      AND T7."BaseType" = 67              -- TR
+                      AND T7."ItemCode" = T5."ItemCode"	
+	
+WHERE TO_DATE(T6."DocDate") &gt;= '2025-09-15'
+  AND TR0."DocStatus" IN ('O', 'C') AND T1."FromWhsCod" = 'WH6'
+GROUP BY TR0."DocNum", T1."ItemCode", T7."BatchNum", T7."Quantity" ;</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="DOCNUM">
+        <DataField>DOCNUM</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="ITEMCODE">
+        <DataField>ITEMCODE</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="BATCH_NUMBER">
+        <DataField>BATCH_NUMBER</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="BATCH_QUANTITY">
+        <DataField>BATCH_QUANTITY</DataField>
+        <rd:TypeName>System.Decimal</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

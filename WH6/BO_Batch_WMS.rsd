@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_WMS</DataSourceReference>
+      <CommandText>-- Command type: Text (ODBC)
+SELECT
+  order_number AS HJ_Order,
+  item_number AS HJ_Item,
+  LEFT(lot_number, 6) + '-' + RIGHT(LEFT(lot_number, 10), 4) + '-' + RIGHT(lot_number, 3) AS Lot_Num,
+  SUM(quantity_shipped) AS HJ_Shipped_QTY,
+  CONVERT(VARCHAR(10), MAX(record_create_date), 23) AS HJ_Date,
+  MAX(warehouse_owner) AS HJ_Owner,
+  wh_id AS Warehouse
+FROM t_al_host_shipment_detail
+WHERE
+  (order_number LIKE '11%' OR order_number LIKE '32%')
+  AND record_create_date &gt;= {ts '2025-09-15 00:00:00'}
+  AND wh_id = 'WH6'
+GROUP BY
+  order_number,
+  item_number,
+  wh_id,
+  LEFT(lot_number, 6) + '-' + RIGHT(LEFT(lot_number, 10), 4) + '-' + RIGHT(lot_number, 3)</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="HJ_Order">
+        <DataField>HJ_Order</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Item">
+        <DataField>HJ_Item</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Lot_Num">
+        <DataField>Lot_Num</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Shipped_QTY">
+        <DataField>HJ_Shipped_QTY</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Date">
+        <DataField>HJ_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Owner">
+        <DataField>HJ_Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse">
+        <DataField>Warehouse</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

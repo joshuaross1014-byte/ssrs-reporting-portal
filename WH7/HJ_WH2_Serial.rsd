@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <CommandText>select  	
+			T0.order_number,
+			T0.item_number,
+			--T2.item_department as Department,
+			T0.quantity_shipped,
+			(CONVERT(VARCHAR(10), T0.record_create_date, 120)) AS HJ_Date,
+			T1.serial_number
+from t_al_host_shipment_detail T0
+	Left Join [t_al_host_shipment_detail_sn] T1 on T0.shipment_detail_id = T1.shipment_detail_id
+	INNER JOIN t_item_master T2 on T0.item_number = T2.item_number
+	INNER JOIN t_order T3 on T0.order_number = T3.order_number
+where T0.wh_id = 'WH7' and T2.wh_id = 'WH7' 
+	AND T0.record_create_date &gt;= (GETDATE()-5) 
+	and T2.item_department = 'Meat'
+	AND T0.lot_number IS NULL</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="order_number">
+        <DataField>order_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="item_number">
+        <DataField>item_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="quantity_shipped">
+        <DataField>quantity_shipped</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="HJ_Date">
+        <DataField>HJ_Date</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="serial_number">
+        <DataField>serial_number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

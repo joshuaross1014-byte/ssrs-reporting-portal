@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>SAPB1-CO2</DataSourceReference>
+      <CommandText>SELECT DISTINCT T0."DocNum",
+       T0."DocDate",
+       T0."DocDueDate"
+FROM "CO2_LIVE"."ORDR" T0
+INNER JOIN "CO2_LIVE"."RDR1" T1 ON T0."DocEntry" = T1."DocEntry"
+WHERE T1."WhsCode" = 'WH2'
+  AND T0."DocStatus" = 'O'
+  AND T1."OcrCode" &lt;&gt; 'PRODUCE'
+  AND TO_DATE(T0."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -3)
+UNION ALL
+SELECT DISTINCT T0."DocNum",
+       T0."DocDate",
+       T0."DocDueDate"
+FROM "CO2_LIVE"."OWTQ" T0
+INNER JOIN "CO2_LIVE"."WTQ1" T1 ON T0."DocEntry" = T1."DocEntry"
+WHERE T1."FromWhsCod" = 'WH2'
+  AND T0."DocStatus" = 'O'
+  AND T1."OcrCode" &lt;&gt; 'PRODUCE'
+  AND TO_DATE(T0."DocDate") &gt;= ADD_DAYS(CURRENT_DATE, -3)</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="DocNum">
+        <DataField>DocNum</DataField>
+        <rd:TypeName>System.Int32</rd:TypeName>
+      </Field>
+      <Field Name="DocDate">
+        <DataField>DocDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="DocDueDate">
+        <DataField>DocDueDate</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>

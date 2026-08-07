@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SharedDataSet xmlns="http://schemas.microsoft.com/sqlserver/reporting/2010/01/shareddatasetdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
+  <DataSet Name="DataSet1">
+    <Query>
+      <DataSourceReference>HJ_MSS</DataSourceReference>
+      <DataSetParameters>
+        <DataSetParameter Name="@WhsPrefix">
+          <ReadOnly>false</ReadOnly>
+          <Nullable>false</Nullable>
+          <OmitFromQuery>false</OmitFromQuery>
+          <rd:DbType>Object</rd:DbType>
+        </DataSetParameter>
+      </DataSetParameters>
+      <CommandText>SELECT
+    ord.order_number             AS Order_Number,
+	pkd.status			AS Pick_Status,
+	ord.item_description AS Item_Description,
+    ord.item_number              AS Item_Numbr,
+    SUM(pkd.planned_quantity - pkd.picked_quantity)
+        - COALESCE(alo_sum.quantity, 0) AS Unallocated_Qty,
+    ord.qty                      AS Order_Qty,
+    pkd.wave_id                  AS Wave_ID,
+    CAST(orm.promised_date AS DATE)            AS Promised_Date,
+    ISNULL(sto.Actual_Qty, 0)    AS Actual_Qty,
+	orm.warehouse_owner			 AS Warehouse_Owner
+FROM t_order_detail ord
+    INNER JOIN t_order orm
+        ON ord.order_id = orm.order_id
+    INNER JOIN t_item_master itm
+        ON ord.wh_id = itm.wh_id
+       AND ord.item_number = itm.item_number
+    INNER JOIN t_pick_detail pkd
+        ON ord.wh_id       = pkd.wh_id
+       AND ord.order_number = pkd.order_number
+       AND ord.item_number  = pkd.item_number
+       AND ord.line_number  = pkd.line_number
+    LEFT JOIN (
+        SELECT
+            pkd1.wh_id,
+            pkd1.order_number,
+            pkd1.item_number,
+            pkd1.line_number,
+            SUM(alo.quantity) AS quantity
+        FROM t_pick_detail pkd1
+            LEFT JOIN t_allocation alo
+                ON pkd1.pick_id = alo.pick_id
+        WHERE pkd1.wh_id = @WhsPrefix
+        GROUP BY
+            pkd1.wh_id,
+            pkd1.order_number,
+            pkd1.item_number,
+            pkd1.line_number
+    ) AS alo_sum
+        ON alo_sum.wh_id        = pkd.wh_id
+       AND alo_sum.order_number = pkd.order_number
+       AND alo_sum.item_number  = pkd.item_number
+       AND alo_sum.line_number  = pkd.line_number
+    LEFT JOIN (
+        SELECT
+            pkd2.wh_id,
+            pkd2.order_number,
+            pkd2.item_number,
+            pkd2.line_number,
+            SUM(
+                CASE
+                    WHEN pkc.manifest_status IN (N'PREMANIFESTED', N'F - PREMANIFEST')
+                        THEN pkd2.planned_quantity
+                    ELSE 0
+                END
+            ) AS man_qty
+        FROM t_pick_detail pkd2
+            LEFT JOIN t_pick_container pkc
+                ON pkc.wh_id        = pkd2.wh_id
+               AND pkc.order_number = pkd2.order_number
+               AND pkc.container_id = pkd2.container_id
+        WHERE pkd2.wh_id = @WhsPrefix
+        GROUP BY
+            pkd2.wh_id,
+            pkd2.order_number,
+            pkd2.item_number,
+            pkd2.line_number
+    ) AS man_sum
+        ON man_sum.wh_id        = pkd.wh_id
+       AND man_sum.order_number = pkd.order_number
+       AND man_sum.item_number  = pkd.item_number
+       AND man_sum.line_number  = pkd.line_number
+    LEFT JOIN (
+        SELECT
+            item_number,
+            SUM(actual_qty) AS Actual_Qty
+        FROM t_stored_item
+        WHERE wh_id = @WhsPrefix
+          AND location_id != 'OST'
+        GROUP BY item_number
+    ) AS sto
+        ON sto.item_number = ord.item_number
+WHERE ord.wh_id = @WhsPrefix
+  AND orm.promised_date &gt;= GETDATE()
+GROUP BY
+    ord.line_number,
+    ord.order_number,
+    pkd.wave_id,
+    ord.item_number,
+    itm.display_item_number,
+    CAST(orm.promised_date AS DATE),
+    ord.lot_number,
+    ord.qty,
+    alo_sum.quantity,
+    man_sum.man_qty,
+    sto.Actual_Qty,
+	ord.item_description,
+	pkd.status,
+	orm.warehouse_owner       
+HAVING
+    SUM(pkd.planned_quantity - pkd.picked_quantity)
+        - COALESCE(alo_sum.quantity, 0) &gt; 0
+ORDER BY
+    3</CommandText>
+      <rd:UseGenericDesigner>true</rd:UseGenericDesigner>
+    </Query>
+    <Fields>
+      <Field Name="Order_Number">
+        <DataField>Order_Number</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Pick_Status">
+        <DataField>Pick_Status</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_Description">
+        <DataField>Item_Description</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Item_Numbr">
+        <DataField>Item_Numbr</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Unallocated_Qty">
+        <DataField>Unallocated_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Order_Qty">
+        <DataField>Order_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Wave_ID">
+        <DataField>Wave_ID</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+      <Field Name="Promised_Date">
+        <DataField>Promised_Date</DataField>
+        <rd:TypeName>System.DateTime</rd:TypeName>
+      </Field>
+      <Field Name="Actual_Qty">
+        <DataField>Actual_Qty</DataField>
+        <rd:TypeName>System.Double</rd:TypeName>
+      </Field>
+      <Field Name="Warehouse_Owner">
+        <DataField>Warehouse_Owner</DataField>
+        <rd:TypeName>System.String</rd:TypeName>
+      </Field>
+    </Fields>
+  </DataSet>
+</SharedDataSet>
